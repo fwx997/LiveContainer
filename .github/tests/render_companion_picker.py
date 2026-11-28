@@ -17,13 +17,12 @@ BUNDLE_ID = 'com.livecontainer.ToolbarWidthPreview'
 def swift_source():
     apps = (ROOT / 'LiveContainerSwiftUI/Views/AppList/LCAppListView.swift').read_text(encoding='utf-8')
     tabs = (ROOT / 'LiveContainerSwiftUI/Views/LCTabView.swift').read_text(encoding='utf-8')
-    old = command('git', 'show', '2382ac6302d6c136ebebe6e4a32514fdfd849a1f:LiveContainerSwiftUI/Views/AppList/LCAppListView.swift')
     result = Path(__file__).with_name('ToolbarWidthPreview.swift').read_text(encoding='utf-8')
     replacements = {
         '// INSERT_CONTROLS': tabs[tabs.index('private struct LCCompanionMenuButton:'):tabs.index('struct LCTabView:')],
         '// INSERT_INSTALL_MENU': production_method(apps, 'private var installMenu:'),
         '// INSERT_LEADING_CONTROLS': '@ViewBuilder\n' + production_method(apps, 'private var appListInstallControl:') + '\n' + production_method(apps, 'private var appListLeadingControls:'),
-        '// INSERT_ORIGINAL_TOOLBAR': production_method(old, 'ToolbarItemGroup(placement: .topBarLeading)'),
+        '// INSERT_ORIGINAL_TOOLBAR': Path(__file__).with_name('OriginalToolbar.txt').read_text(encoding='utf-8'),
     }
     for marker, code in replacements.items():
         result = result.replace(marker, code)

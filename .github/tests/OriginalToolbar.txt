@@ -1,0 +1,10 @@
+ToolbarItemGroup(placement: .topBarLeading) {
+                    if sharedModel.multiLCStatus != 2 {
+                        if installprogressVisible {
+                            ProgressView().progressViewStyle(.circular).padding(.horizontal, 8)
+                        } else {
+                            installMenu
+                        }
+                    }
+                    LCCompanionToolbarControl { helpPresent = true }
+                }
