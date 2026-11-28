@@ -134,6 +134,25 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         .accessibilityIdentifier("lc.appList.install")
     }
 
+    @ViewBuilder
+    private var appListInstallControl: some View {
+        if installprogressVisible {
+            ProgressView().progressViewStyle(.circular)
+        } else {
+            installMenu
+        }
+    }
+
+    private var appListLeadingControls: some View {
+        HStack(spacing: 0) {
+            if sharedModel.multiLCStatus != 2 {
+                appListInstallControl.frame(width: 44, height: 44)
+            }
+            LCCompanionToolbarControl { helpPresent = true }
+        }
+        .labelStyle(.iconOnly)
+    }
+
     var body: some View {
         NavigationView {
             ScrollView {
@@ -227,15 +246,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             
             .navigationTitle("lc.appList.myApps".loc)
             .toolbar {
-                ToolbarItemGroup(placement: .topBarLeading) {
-                    if sharedModel.multiLCStatus != 2 {
-                        if installprogressVisible {
-                            ProgressView().progressViewStyle(.circular).padding(.horizontal, 8)
-                        } else {
-                            installMenu
-                        }
-                    }
-                    LCCompanionToolbarControl { helpPresent = true }
+                ToolbarItem(placement: .topBarLeading) {
+                    appListLeadingControls
                 }
                 
                 ToolbarItem(placement: .topBarTrailing) {
