@@ -115,6 +115,7 @@ static void downloadReuseScenarios(void) {
     NSURL *future = fixture(@"20261129.102.zip");
     NSString *hash = LCRecoveryHash(future, nil);
     NSError *error = nil;
+    NSData *originalBookmark = [LCRecoveryDefaults() dataForKey:LCRecoveryBookmarkKey];
     [LCRecoveryDefaults() removeObjectForKey:LCRecoveryBookmarkKey];
     expect([LCRecoveryBackup retainDownloadedPackage:future SHA256:hash error:&error], @"retain a completed download before extraction");
     NSURL *retained = [root URLByAppendingPathComponent:LCRecoveryDownloadedZIP];
@@ -136,6 +137,7 @@ static void downloadReuseScenarios(void) {
     expect([reusedPackage(currentHash, fixture(@"Retry/pending.zip"), &error) isFileURL], @"complete interrupted temporary copy is reusable by hash");
     [manager removeItemAtURL:pending error:nil];
     expect([LCRecoveryBackup capturePackage:fixture(@"20261129.101.zip") bundleURL:TestBundle.bundleURL error:&error], @"restore current cache");
+    if (originalBookmark) [LCRecoveryDefaults() setObject:originalBookmark forKey:LCRecoveryBookmarkKey];
 }
 
 static void sharedDeviceReuseScenarios(void) {
