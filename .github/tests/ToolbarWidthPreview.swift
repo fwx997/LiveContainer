@@ -87,10 +87,10 @@ class PreviewDelegate: UIResponder, UIApplicationDelegate, UIWindowSceneDelegate
         let visible = all.filter { !$0.isHidden && $0.alpha > 0 }
         let frames = visible.map { view -> [String: Any] in
             ["class": String(describing: type(of: view)), "id": view.accessibilityIdentifier ?? "",
-             "frame": NSStringFromCGRect(view.convert(view.bounds, to: window))]
+             "frame": NSCoder.string(for: view.convert(view.bounds, to: window))]
         }
         write(["systemMenu": button.showsMenuAsPrimaryAction && button.contextMenuInteraction != nil,
-               "buttonFrame": NSStringFromCGRect(button.convert(button.bounds, to: window)),
+               "buttonFrame": NSCoder.string(for: button.convert(button.bounds, to: window)),
                "menuTitle": button.menu?.title ?? "", "frames": frames,
                "labels": visible.compactMap { ($0 as? UILabel)?.text },
                "images": visible.filter { ($0 as? UIImageView)?.image != nil }.count])
