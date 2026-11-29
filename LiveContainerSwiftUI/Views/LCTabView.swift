@@ -30,6 +30,67 @@ struct LCCompanionToolbarControl: View {
     }
 }
 
+final class LCInstallAndCompanionView: UIStackView {
+    let installButton = UIButton(type: .system)
+    let switchButton = LCCompanionBridge.makeNavigationButton()
+    let progress = UIActivityIndicatorView(style: .medium)
+
+    init() {
+        super.init(frame: .zero)
+        axis = .horizontal
+        spacing = 0
+        let installSlot = UIView(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+        installButton.frame = installSlot.bounds
+        installButton.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        let symbol = UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)
+        installButton.setImage(UIImage(systemName: "plus", withConfiguration: symbol), for: .normal)
+        installButton.tintColor = .label
+        installButton.showsMenuAsPrimaryAction = true
+        installButton.accessibilityIdentifier = "lc.appList.install"
+        installButton.accessibilityLabel = "lc.appList.installation".loc
+        progress.center = CGPoint(x: 22, y: 22)
+        progress.hidesWhenStopped = true
+        installSlot.addSubview(installButton)
+        installSlot.addSubview(progress)
+        addArrangedSubview(installSlot)
+        addArrangedSubview(switchButton)
+        NSLayoutConstraint.activate([
+            installSlot.widthAnchor.constraint(equalToConstant: 44),
+            installSlot.heightAnchor.constraint(equalToConstant: 44)
+        ])
+    }
+
+    required init(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+}
+
+struct LCInstallAndCompanionControl: UIViewRepresentable {
+    var isInstalling: Bool
+    var installFromIPA: () -> Void
+    var installFromURL: () -> Void
+
+    func makeUIView(context: Context) -> LCInstallAndCompanionView {
+        LCInstallAndCompanionView()
+    }
+
+    func updateUIView(_ view: LCInstallAndCompanionView, context: Context) {
+        view.installButton.menu = UIMenu(children: [
+            UIAction(title: "lc.appList.installFromIpa".loc, image: UIImage(systemName: "doc.badge.plus")) { _ in
+                installFromIPA()
+            },
+            UIAction(title: "lc.appList.installFromUrl".loc, image: UIImage(systemName: "link.badge.plus")) { _ in
+                installFromURL()
+            }
+        ])
+        view.installButton.isHidden = isInstalling
+        if isInstalling {
+            view.progress.startAnimating()
+        } else {
+            view.progress.stopAnimating()
+        }
+        view.switchButton.setImage(LCCompanionBridge.currentNavigationIcon(), for: .normal)
+    }
+}
+
 struct LCCompanionToolbarItem: ToolbarContent {
     var showHelp: (() -> Void)? = nil
 
