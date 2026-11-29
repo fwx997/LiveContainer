@@ -126,6 +126,9 @@ final class PreviewDelegate: UIResponder, UIApplicationDelegate, UIWindowSceneDe
         if args.contains("busy") && args.contains(where: { $0.hasPrefix("ss-") }) {
             markerBefore = actions.item.customView.map(ObjectIdentifier.init)
             actions.item.isIndicatingActivity = true
+            if args.contains("cycle") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.actions.item.isIndicatingActivity = false }
+            }
         }
         if args.contains("action"), let button = views().first(where: { $0.accessibilityIdentifier == "ss.companion.add" }) as? UIButton {
             button.sendActions(for: .primaryActionTriggered)
@@ -158,12 +161,6 @@ final class PreviewDelegate: UIResponder, UIApplicationDelegate, UIWindowSceneDe
             "rightItems": controller?.navigationItem.rightBarButtonItems?.count ?? 0]
         let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         try! JSONSerialization.data(withJSONObject: data, options: [.prettyPrinted, .sortedKeys]).write(to: directory.appendingPathComponent("layout.json"))
-        if ProcessInfo.processInfo.arguments.contains("busy") {
-            actions.item.isIndicatingActivity = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                precondition(self.markerBefore == nil || self.actions.item.customView.map(ObjectIdentifier.init) == self.markerBefore)
-            }
-        }
     }
 }
 

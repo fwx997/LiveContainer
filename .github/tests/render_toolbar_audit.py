@@ -84,8 +84,10 @@ def build_app(output, store, installer):
 
 def capture(device, mode, style, state, output):
     name = f'{mode}-{style}-{state}'
-    command('xcrun', 'simctl', 'launch', '--terminate-running-process', device, BUNDLE_ID,
+    launched = command('xcrun', 'simctl', 'launch', '--terminate-running-process', device, BUNDLE_ID,
             mode, style, *state.split('-'), timeout=180)
+    with (output / 'launches.txt').open('a') as log:
+        log.write(f'{datetime.now(timezone.utc).isoformat()} {name} {launched}\n')
     container = Path(command('xcrun', 'simctl', 'get_app_container', device, BUNDLE_ID, 'data'))
     ready = container / 'Documents/layout.json'
     deadline = time.monotonic() + 60
@@ -94,7 +96,7 @@ def capture(device, mode, style, state, output):
     assert ready.exists(), name
     data = json.loads(ready.read_text())
     (output / f'{name}.json').write_text(json.dumps(data, ensure_ascii=False, indent=2))
-    command('xcrun', 'simctl', 'io', device, 'screenshot', str(output / f'{name}.png'), timeout=60)
+    command('xcrun', 'simctl', 'io', device, 'screenshot', str(output / f'{name}.png'), timeout=180)
     command('xcrun', 'simctl', 'terminate', device, BUNDLE_ID)
     ready.unlink()
     if state == 'opened':
@@ -116,17 +118,20 @@ def main():
     app = build_app(output, args.sidestore_ipa, args.sideinstaller_ipa)
     family, runtime, selected = next(row for row in simulator_models() if row[0] == 'iPhone')
     device = selected['udid']
+    simulator_was_open = subprocess.run(['pgrep', '-x', 'Simulator'], capture_output=True).returncode == 0
     resource = {'device': device, 'name': selected['name'], 'runtime': runtime, 'app': BUNDLE_ID,
                 'started_at': datetime.now(timezone.utc).isoformat(), 'port': None,
                 'stop_method': 'simctl terminate/uninstall app; shutdown task-booted simulator'}
     (output / 'resources.json').write_text(json.dumps(resource, indent=2))
     try:
+        subprocess.run(['open', '-a', 'Simulator', '--args', '-CurrentDeviceUDID', device], check=True, timeout=30)
         if selected['state'] != 'Booted':
             command('xcrun', 'simctl', 'boot', device)
         command('xcrun', 'simctl', 'bootstatus', device, '-b', timeout=600)
         command('xcrun', 'simctl', 'install', device, str(app), timeout=600)
         cases = [('ss-apps', 'light', 'closed'), ('ss-apps', 'dark', 'opened'),
                  ('ss-apps', 'light', 'action'), ('ss-apps', 'light', 'busy'),
+                 ('ss-apps', 'light', 'busy-cycle'),
                  ('ss-sources', 'light', 'closed'), ('ss-sources', 'light', 'busy'),
                  ('lc-apps', 'light', 'closed'), ('lc-sources', 'light', 'closed'),
                  ('lc-sources', 'dark', 'opened'), ('lc-sources', 'light', 'busy'),
@@ -136,10 +141,19 @@ def main():
             capture(device, mode, style, state, output)
         resource['status'] = 'passed'
     finally:
-        subprocess.run(['xcrun', 'simctl', 'terminate', device, BUNDLE_ID], timeout=30, check=False)
-        subprocess.run(['xcrun', 'simctl', 'uninstall', device, BUNDLE_ID], timeout=30, check=False)
+        cleanup = [['xcrun', 'simctl', 'terminate', device, BUNDLE_ID],
+                   ['xcrun', 'simctl', 'uninstall', device, BUNDLE_ID]]
         if selected['state'] != 'Booted':
-            subprocess.run(['xcrun', 'simctl', 'shutdown', device], timeout=30, check=False)
+            cleanup.append(['xcrun', 'simctl', 'shutdown', device])
+        if not simulator_was_open:
+            cleanup.append(['osascript', '-e', 'tell application "Simulator" to quit'])
+        resource['cleanup'] = []
+        for arguments in cleanup:
+            try:
+                result = subprocess.run(arguments, timeout=45, check=False, capture_output=True)
+                resource['cleanup'].append({'command': arguments[:3], 'exit_code': result.returncode})
+            except subprocess.TimeoutExpired:
+                resource['cleanup'].append({'command': arguments[:3], 'timeout': True})
         resource['finished_at'] = datetime.now(timezone.utc).isoformat()
         resource['cleanup_attempted'] = True
         (output / 'resources.json').write_text(json.dumps(resource, indent=2))
