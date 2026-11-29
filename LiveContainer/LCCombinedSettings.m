@@ -27,7 +27,7 @@
     if (![parts.scheme.lowercaseString isEqualToString:@"https"] || !parts.host.length ||
         parts.user || parts.password || parts.fragment) return nil;
     if (![parts.path.pathExtension.lowercaseString isEqualToString:@"json"]) {
-        parts.path = [parts.path stringByAppendingPathComponent:@"source.json"];
+        parts.path = [(parts.path.length ? parts.path : @"/") stringByAppendingPathComponent:@"source.json"];
     }
     return parts.URL;
 }

@@ -23,7 +23,7 @@ DECLARATION = '''@interface LCCompanionBridge : NSObject
 + (UIButton *)navigationButton NS_SWIFT_NAME(makeNavigationButton());
 + (UIMenu *)navigationMenu;
 + (BOOL)openApp:(NSString *)identifier;
-+ (BOOL)openApp:(NSString *)identifier URL:(NSURL *)url NS_SWIFT_NAME(openApp(_:url:));
++ (BOOL)openApp:(NSString *)identifier URL:(NSURL * _Nullable)url NS_SWIFT_NAME(openApp(_:url:));
 + (BOOL)isPrimaryNavigation:(UINavigationController *)navigation;
 + (NSArray<UIBarButtonItem *> *)withoutSwitcher:(NSArray<UIBarButtonItem *> *)items;
 + (void)updateNavigationForController:(UIViewController *)controller NS_SWIFT_NAME(updateNavigation(for:));
@@ -162,7 +162,14 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     app = build_app(output, args.sidestore_ipa, args.sideinstaller_ipa)
-    family, runtime, selected = next(row for row in simulator_models() if row[0] == args.family)
+    for family in ['iPhone', 'iPad']:
+        family_output = output / family
+        family_output.mkdir(exist_ok=True)
+        render_family(family, app, family_output)
+
+
+def render_family(requested_family, app, output):
+    family, runtime, selected = next(row for row in simulator_models() if row[0] == requested_family)
     device = selected['udid']
     simulator_was_open = subprocess.run(['pgrep', '-x', 'Simulator'], capture_output=True).returncode == 0
     resource = {'device': device, 'name': selected['name'], 'runtime': runtime, 'app': BUNDLE_ID,
@@ -181,7 +188,7 @@ def main():
                  ('maintenance-update', 'light', 'closed'), ('maintenance-vpn', 'light', 'closed'),
                  ('maintenance-vpn', 'dark', 'closed'), ('maintenance-backup', 'light', 'closed'),
                  ('download', 'light', 'known'), ('download', 'dark', 'unknown')]
-        if args.family == 'iPad':
+        if family == 'iPad':
             cases += [('ss-apps', 'light', 'action'), ('ss-sources', 'light', 'busy'),
                       ('lc-sources', 'light', 'closed'), ('si', 'light', 'details')]
         for mode, style, state in cases:
