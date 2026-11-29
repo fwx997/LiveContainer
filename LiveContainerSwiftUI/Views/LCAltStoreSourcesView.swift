@@ -546,19 +546,28 @@ struct LCSourcesView: View {
             .navigationTitle("lc.tabView.sources".loc)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if viewModel.isRefreshingAll {
-                        ProgressView()
+                    if LCCompanionBridge.availableApps().count > 1 {
+                        LCAddAndCompanionControl(label: "lc.sources.addSource".loc) {
+                            isManagingSources = true
+                        }
+                        .frame(width: 88, height: 44)
                     } else {
-                        Button("lc.sources.refreshAll".loc, systemImage: "arrow.clockwise") {
-                            Task { await viewModel.refreshAllSources() }
+                        Button("lc.sources.addSource".loc, systemImage: "plus") {
+                            isManagingSources = true
                         }
                     }
                 }
-                LCCompanionToolbarItem()
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("lc.sources.addSource".loc, systemImage: "plus") {
-                        isManagingSources = true
+                    Group {
+                        if viewModel.isRefreshingAll {
+                            ProgressView()
+                        } else {
+                            Button("lc.sources.refreshAll".loc, systemImage: "arrow.clockwise") {
+                                Task { await viewModel.refreshAllSources() }
+                            }
+                        }
                     }
+                    .frame(width: 44, height: 44)
                 }
             }
         }

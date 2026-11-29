@@ -14,20 +14,60 @@ from render_companion_picker_original import command, extract_icon, simulator_mo
 
 BUNDLE_ID = 'com.livecontainer.ToolbarAuditPreview'
 
+DECLARATION = '''@interface LCCompanionBridge : NSObject
++ (NSArray *)availableApps;
++ (NSString *)currentAppIdentifier;
++ (NSString *)switchBlockReason;
++ (UIImage *)navigationIconForApp:(NSString *)identifier;
++ (UIImage *)currentNavigationIcon;
++ (UIButton *)navigationButton NS_SWIFT_NAME(makeNavigationButton());
++ (UIMenu *)navigationMenu;
++ (BOOL)openApp:(NSString *)identifier;
++ (BOOL)isPrimaryNavigation:(UINavigationController *)navigation;
++ (NSArray<UIBarButtonItem *> *)withoutSwitcher:(NSArray<UIBarButtonItem *> *)items;
++ (void)updateNavigationForController:(UIViewController *)controller NS_SWIFT_NAME(updateNavigation(for:));
+@end
+'''
+
+
+def live_source():
+    tabs = (ROOT / 'LiveContainerSwiftUI/Views/LCTabView.swift').read_text(encoding='utf-8')
+    sources = (ROOT / 'LiveContainerSwiftUI/Views/LCAltStoreSourcesView.swift').read_text(encoding='utf-8')
+    result = Path(__file__).with_name('ThreeAppToolbarPreview.swift').read_text(encoding='utf-8')
+    result = result.replace('// INSERT_LIVE_CONTROLS', tabs[tabs.index('private struct LCCompanionMenuButton:'):tabs.index('struct LCTabView:')])
+    result = result.replace('// INSERT_SOURCES_TOOLBAR', production_method(sources, '.toolbar {')).replace('.loc', '')
+    strings = json.loads((ROOT / 'Resources/Localizable.xcstrings').read_text(encoding='utf-8'))['strings']
+    keys = ['lc.appList.installation', 'lc.appList.installFromIpa', 'lc.appList.installFromUrl', 'lc.sources.addSource', 'lc.sources.refreshAll']
+    for key in keys:
+        value = strings[key]['localizations']['zh-Hans']['stringUnit']['value']
+        result = result.replace('"' + key + '"', json.dumps(value, ensure_ascii=False))
+    return result
+
 
 def build_app(output, store, installer):
     production = (ROOT / 'LiveContainer/LCSharedUtils.m').read_text(encoding='utf-8')
-    signatures = ['+ (UIImage *)currentNavigationIcon', '+ (UIButton *)navigationButton', '+ (UIMenu *)navigationMenu']
-    source = Path(__file__).with_name('ToolbarAuditPreview.m').read_text(encoding='utf-8')
-    source = source.replace('// INSERT_MENU', '\n'.join(production_method(production, signature) for signature in signatures))
+    signatures = ['+ (UIImage *)currentNavigationIcon', '+ (UIButton *)navigationButton', '+ (UIMenu *)navigationMenu',
+                  '+ (BOOL)isPrimaryNavigation:', '+ (NSArray<UIBarButtonItem *> *)withoutSwitcher:', '+ (void)updateNavigationForController:']
+    source = Path(__file__).with_name('ToolbarAuditBridge.m').read_text(encoding='utf-8')
+    source = source.replace('// INSERT_DECLARATION', DECLARATION)
+    source = source.replace('// INSERT_METHODS', '\n'.join(production_method(production, signature) for signature in signatures))
     file = output / 'ToolbarAuditPreview.m'
     file.write_text(source, encoding='utf-8')
     app = output / 'ToolbarAuditPreview.app'
     app.mkdir(exist_ok=True)
     sdk = command('xcrun', '--sdk', 'iphonesimulator', '--show-sdk-path')
     arch = 'arm64' if platform.machine() == 'arm64' else 'x86_64'
-    command('xcrun', 'clang', '-fobjc-arc', '-fblocks', '-isysroot', sdk, '-target', f'{arch}-apple-ios17.4-simulator',
-            '-framework', 'UIKit', '-framework', 'Foundation', str(file), '-o', str(app / 'Preview'))
+    target = f'{arch}-apple-ios17.4-simulator'
+    obj = output / 'PreviewBridge.o'
+    command('xcrun', 'clang', '-fobjc-arc', '-fblocks', '-isysroot', sdk, '-target', target, '-c', str(file), '-o', str(obj))
+    header = output / 'PreviewBridge.h'
+    header.write_text('#import <UIKit/UIKit.h>\nNS_ASSUME_NONNULL_BEGIN\n' + DECLARATION + '\nNS_ASSUME_NONNULL_END\n')
+    swift = output / 'main.swift'
+    swift.write_text(live_source(), encoding='utf-8')
+    folder = Path(__file__).parent
+    command('xcrun', 'swiftc', '-sdk', sdk, '-target', target, '-import-objc-header', str(header),
+            str(swift), str(folder / 'SSCompanionToolbar.swift'), str(folder / 'ActivityIndicating.swift'),
+            str(obj), '-o', str(app / 'Preview'), timeout=180)
     info = {'CFBundleIdentifier': BUNDLE_ID, 'CFBundleExecutable': 'Preview', 'CFBundleName': 'Toolbar audit',
             'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1', 'CFBundleShortVersionString': '1.0',
             'MinimumOSVersion': '17.4', 'UIDeviceFamily': [1, 2], 'UILaunchScreen': {},
@@ -42,10 +82,10 @@ def build_app(output, store, installer):
     return app
 
 
-def capture(device, mode, style, opened, output):
-    name = f'{mode}-{style}-' + ('opened' if opened else 'closed')
+def capture(device, mode, style, state, output):
+    name = f'{mode}-{style}-{state}'
     command('xcrun', 'simctl', 'launch', '--terminate-running-process', device, BUNDLE_ID,
-            mode, style, 'opened' if opened else 'closed', timeout=180)
+            mode, style, *state.split('-'), timeout=180)
     container = Path(command('xcrun', 'simctl', 'get_app_container', device, BUNDLE_ID, 'data'))
     ready = container / 'Documents/layout.json'
     deadline = time.monotonic() + 60
@@ -57,8 +97,11 @@ def capture(device, mode, style, opened, output):
     command('xcrun', 'simctl', 'io', device, 'screenshot', str(output / f'{name}.png'), timeout=60)
     command('xcrun', 'simctl', 'terminate', device, BUNDLE_ID)
     ready.unlink()
-    if opened:
+    if state == 'opened':
         assert {'LiveContainer', 'SideStore', 'SideInstaller'}.issubset(data['labels']), data
+    assert data['switcherCount'] == 1 and data['busyGroupPreserved']
+    if state == 'action':
+        assert data['originalActionCount'] == 1
     print('Rendered', name, flush=True)
 
 
@@ -82,10 +125,15 @@ def main():
             command('xcrun', 'simctl', 'boot', device)
         command('xcrun', 'simctl', 'bootstatus', device, '-b', timeout=600)
         command('xcrun', 'simctl', 'install', device, str(app), timeout=600)
-        for mode in ['before', 'native', 'native-group', 'negative']:
-            capture(device, mode, 'light', False, output)
-        capture(device, 'native', 'light', True, output)
-        capture(device, 'native', 'dark', False, output)
+        cases = [('ss-apps', 'light', 'closed'), ('ss-apps', 'dark', 'opened'),
+                 ('ss-apps', 'light', 'action'), ('ss-apps', 'light', 'busy'),
+                 ('ss-sources', 'light', 'closed'), ('ss-sources', 'light', 'busy'),
+                 ('lc-apps', 'light', 'closed'), ('lc-sources', 'light', 'closed'),
+                 ('lc-sources', 'dark', 'opened'), ('lc-sources', 'light', 'busy'),
+                 ('ss-single', 'light', 'single'), ('si', 'light', 'single'),
+                 ('si', 'light', 'details')]
+        for mode, style, state in cases:
+            capture(device, mode, style, state, output)
         resource['status'] = 'passed'
     finally:
         subprocess.run(['xcrun', 'simctl', 'terminate', device, BUNDLE_ID], timeout=30, check=False)
