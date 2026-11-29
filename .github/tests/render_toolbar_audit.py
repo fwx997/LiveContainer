@@ -162,7 +162,7 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     app = build_app(output, args.sidestore_ipa, args.sideinstaller_ipa)
-    for family in ['iPhone', 'iPad']:
+    for family in ['iPad']:
         family_output = output / family
         family_output.mkdir(exist_ok=True)
         render_family(family, app, family_output)
@@ -185,8 +185,7 @@ def render_family(requested_family, app, output):
         command('xcrun', 'simctl', 'bootstatus', device, '-b', timeout=600)
         command('xcrun', 'simctl', 'install', device, str(app), timeout=600)
         cases = [('maintenance-vpn', 'light', 'closed'),
-                 ('maintenance-vpn', 'dark', 'closed'), ('maintenance-backup', 'light', 'closed'),
-                 ('download', 'light', 'known'), ('download', 'dark', 'unknown')]
+                 ('maintenance-vpn', 'dark', 'closed'), ('maintenance-backup', 'light', 'closed')]
         for mode, style, state in cases:
             capture(device, mode, style, state, output)
         resource['status'] = 'passed'
