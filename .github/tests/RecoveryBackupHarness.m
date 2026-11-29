@@ -94,6 +94,94 @@ static void identityScenarios(void) {
     expect(LCRecoveryCachePackage(fixture(@"20261129.101.zip"), TestBundle.bundleURL, root, &error), @"restore current cache for subsequent scenarios");
 }
 
+static NSURL *reusedPackage(NSString *hash, NSURL *destination, NSError **error) {
+    dispatch_semaphore_t completed = dispatch_semaphore_create(0);
+    __block NSURL *result = nil;
+    __block NSError *failure = nil;
+    [LCRecoveryBackup reusePackageWithSHA256:hash destination:destination completion:^(NSURL *url, NSError *problem) {
+        result = url;
+        failure = problem;
+        dispatch_semaphore_signal(completed);
+    }];
+    expect(dispatch_semaphore_wait(completed, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0, @"reuse completes without a main-thread wait");
+    if (error) *error = failure;
+    expect([LCRecoveryBackup switchBlockReason] == nil, @"reuse releases its activity before completion");
+    return result;
+}
+
+static void downloadReuseScenarios(void) {
+    NSFileManager *manager = NSFileManager.defaultManager;
+    NSURL *root = LCRecoveryRoot(nil);
+    NSURL *future = fixture(@"20261129.102.zip");
+    NSString *hash = LCRecoveryHash(future, nil);
+    NSError *error = nil;
+    [LCRecoveryDefaults() removeObjectForKey:LCRecoveryBookmarkKey];
+    expect([LCRecoveryBackup retainDownloadedPackage:future SHA256:hash error:&error], @"retain a completed download before extraction");
+    NSURL *retained = [root URLByAppendingPathComponent:LCRecoveryDownloadedZIP];
+    expect([hash isEqual:LCRecoveryHash(retained, nil)], @"a later extraction failure cannot lose the downloaded ZIP");
+    NSURL *first = fixture(@"Retry/first.zip");
+    expect([reusedPackage(hash, first, &error) isEqual:first] && !error, @"retry reuses completed download with no installed-version restriction");
+    expect([reusedPackage(hash, first, &error) isEqual:first], @"same operation can reuse its existing verified temporary file");
+    expect([LCRecoveryBackup capturePackage:first bundleURL:fixture(@"Future.app") error:&error], @"fully verified download becomes the one permanent cache");
+    expect(![manager fileExistsAtPath:retained.path], @"promotion removes only the redundant private download");
+    expect([reusedPackage(hash, fixture(@"Retry/cached.zip"), &error) isFileURL], @"next retry reuses permanent cache");
+    NSString *wrong = [@"00" stringByAppendingString:[hash substringFromIndex:2]];
+    if ([wrong isEqual:hash]) wrong = [@"ff" stringByAppendingString:[hash substringFromIndex:2]];
+    expect(reusedPackage(wrong, fixture(@"Retry/missing.zip"), &error) == nil && !error, @"different content is a miss even with the same filename");
+    expect(reusedPackage(@"invalid", fixture(@"Retry/invalid.zip"), &error) == nil && error != nil, @"invalid source hashes cannot bypass verification");
+    error = nil;
+    NSURL *pending = [root URLByAppendingPathComponent:@"download-pending.zip"];
+    expect([manager copyItemAtURL:fixture(@"20261129.101.zip") toURL:pending error:&error], @"model a fully copied download before atomic promotion");
+    NSString *currentHash = LCRecoveryHash(pending, nil);
+    expect([reusedPackage(currentHash, fixture(@"Retry/pending.zip"), &error) isFileURL], @"complete interrupted temporary copy is reusable by hash");
+    [manager removeItemAtURL:pending error:nil];
+    expect([LCRecoveryBackup capturePackage:fixture(@"20261129.101.zip") bundleURL:TestBundle.bundleURL error:&error], @"restore current cache");
+}
+
+static void sharedDeviceReuseScenarios(void) {
+    NSFileManager *manager = NSFileManager.defaultManager;
+    NSURL *deviceOne = TestRoot;
+    NSString *defaultsOne = TestDefaults;
+    NSURL *shared = fixture(@"SharedDevices/livecontainer");
+    NSURL *sharedZIP = [shared URLByAppendingPathComponent:LCRecoveryZIP];
+    fixtureWrite(@"keep shared entry", [shared URLByAppendingPathComponent:@"install-local.sh"]);
+    expect([manager copyItemAtURL:fixture(@"20261129.101.zip") toURL:sharedZIP error:nil], @"first device publishes to the shared folder");
+    NSString *hash = LCRecoveryHash(sharedZIP, nil);
+    NSDate *originalTime = [NSDate dateWithTimeIntervalSince1970:1000];
+    expect([manager setAttributes:@{NSFileModificationDate: originalTime} ofItemAtPath:sharedZIP.path error:nil], @"mark shared file modification time");
+    NSData *bookmark = [shared bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:nil];
+    TestRoot = fixture(@"SecondDevice");
+    TestDefaults = [defaultsOne stringByAppendingString:@".second-device"];
+    [LCRecoveryDefaults() setObject:bookmark forKey:LCRecoveryBookmarkKey];
+    NSError *error = nil;
+    NSURL *copy = fixture(@"Update/Complete.zip");
+    expect([reusedPackage(hash, copy, &error) isEqual:copy] && !error, @"second device with no private cache reads the first device's shared ZIP");
+    expect([LCRecoveryBackup retainDownloadedPackage:copy SHA256:hash error:&error], @"retain shared bytes for retries");
+    expect([LCRecoveryBackup capturePackage:copy bundleURL:TestBundle.bundleURL error:&error], @"second device validates and caches the shared package");
+    expect(LCRecoverySave(LCRecoveryRoot(nil), @"20261129.101", @"github-current-1", &error), @"second device can run automatic save");
+    expect([hash isEqual:LCRecoveryHash(sharedZIP, nil)], @"shared ZIP remains byte-for-byte unchanged");
+    expect([[manager attributesOfItemAtPath:sharedZIP.path error:nil][NSFileModificationDate] isEqual:originalTime], @"identical ZIP is not rewritten or queued for another cloud upload");
+    expect([manager contentsOfDirectoryAtPath:shared.path error:nil].count == 2, @"shared folder still contains only its permanent entry and ZIP");
+    [manager removeItemAtURL:[LCRecoveryRoot(nil) URLByAppendingPathComponent:@"cache"] error:nil];
+    [manager removeItemAtURL:copy error:nil];
+    expect([manager removeItemAtURL:sharedZIP error:&error], @"model a shared ZIP not published yet");
+    NSURL *lock = [shared URLByAppendingPathComponent:@".livecontainer-write-lock"];
+    expect([manager createDirectoryAtURL:lock withIntermediateDirectories:NO attributes:nil error:&error], @"model another device publishing");
+    expect(reusedPackage(hash, copy, &error) == nil && error.code == LCRecoveryCloudPending, @"an in-progress shared publication is a wait, not a server-download miss");
+    [manager removeItemAtURL:lock error:nil];
+    error = nil;
+    expect(reusedPackage(hash, copy, &error) == nil && !error, @"an accessible empty folder is a genuine miss");
+    [manager removeItemAtURL:shared error:nil];
+    expect(reusedPackage(hash, copy, &error) == nil && error != nil, @"an unavailable selected folder cannot silently trigger a server download");
+    [[NSUserDefaults standardUserDefaults] removePersistentDomainForName:TestDefaults];
+    TestRoot = deviceOne;
+    TestDefaults = defaultsOne;
+    expect(LCRecoveryCloudNeedsDownload(@{NSURLIsUbiquitousItemKey: @YES, NSURLUbiquitousItemDownloadingStatusKey: NSURLUbiquitousItemDownloadingStatusNotDownloaded}), @"iCloud placeholder needs cloud materialization");
+    expect(LCRecoveryCloudNeedsDownload(@{NSURLIsUbiquitousItemKey: @YES, NSURLUbiquitousItemDownloadingStatusKey: NSURLUbiquitousItemDownloadingStatusDownloaded}), @"outdated local iCloud copy must finish syncing");
+    expect(LCRecoveryCloudNeedsDownload(@{NSURLIsUbiquitousItemKey: @YES, NSURLUbiquitousItemDownloadingStatusKey: NSURLUbiquitousItemDownloadingStatusCurrent, NSURLUbiquitousItemIsDownloadingKey: @YES}), @"active iCloud download is not a cache miss");
+    expect(!LCRecoveryCloudNeedsDownload(@{NSURLIsUbiquitousItemKey: @YES, NSURLUbiquitousItemDownloadingStatusKey: NSURLUbiquitousItemDownloadingStatusCurrent}), @"current iCloud contents can be verified");
+}
+
 static void activityScenarios(void) {
     dispatch_semaphore_t ready = dispatch_semaphore_create(0);
     dispatch_semaphore_t release = dispatch_semaphore_create(0);
@@ -190,6 +278,8 @@ int main(int argc, char **argv) {
         cacheScenarios();
         automaticCacheScenarios();
         identityScenarios();
+        downloadReuseScenarios();
+        sharedDeviceReuseScenarios();
         publicationScenarios();
         activityScenarios();
     }

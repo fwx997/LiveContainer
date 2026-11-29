@@ -41,6 +41,8 @@
 + (BOOL)configureDirectory:(NSURL * _Nonnull)directory error:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(configureDirectory(_:));
 + (void)setAutomatic:(BOOL)enabled NS_SWIFT_NAME(setAutomatic(_:));
 + (NSURL * _Nullable)preparePackage:(NSURL * _Nonnull)zip destination:(NSURL * _Nonnull)destination error:(NSError * _Nullable * _Nullable)error;
++ (void)reusePackageWithSHA256:(NSString * _Nonnull)sha256 destination:(NSURL * _Nonnull)destination completion:(void (^ _Nonnull)(NSURL * _Nullable package, NSError * _Nullable error))completion;
++ (BOOL)retainDownloadedPackage:(NSURL * _Nonnull)zip SHA256:(NSString * _Nonnull)sha256 error:(NSError * _Nullable * _Nullable)error;
 + (BOOL)capturePackage:(NSURL * _Nonnull)zip bundleURL:(NSURL * _Nonnull)bundleURL error:(NSError * _Nullable * _Nullable)error;
 + (void)saveWithCompletion:(void (^ _Nonnull)(NSError * _Nullable error))completion NS_SWIFT_NAME(saveWithCompletion(_:));
 + (void)saveAutomaticallyForBuild:(NSString * _Nonnull)build packageRevision:(NSString * _Nonnull)packageRevision completion:(void (^ _Nonnull)(NSError * _Nullable error))completion NS_SWIFT_NAME(saveAutomatically(forBuild:packageRevision:completion:));

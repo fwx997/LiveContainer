@@ -11,6 +11,8 @@ static NSString *const LCRecoveryErrorDomain = @"LCRecoveryBackup";
 static NSString *const LCRecoveryBookmarkKey = @"LCRecoveryDirectoryBookmark";
 static NSString *const LCRecoveryAutomaticKey = @"LCRecoveryAutomatic";
 static NSString *const LCRecoveryStatusKey = @"LCRecoveryStatus";
+static NSString *const LCRecoveryDownloadedZIP = @"download-current.zip";
+static NSInteger const LCRecoveryCloudPending = 2;
 static NSUInteger LCRecoveryActivities;
 
 static void LCRecoveryBeginActivity(void) {
@@ -26,6 +28,16 @@ static void LCRecoveryEndActivity(void) {
 
 static NSError *LCRecoveryError(NSString *message) {
     return [NSError errorWithDomain:LCRecoveryErrorDomain code:1 userInfo:@{NSLocalizedDescriptionKey: message}];
+}
+
+static NSError *LCRecoveryPendingError(void) {
+    return [NSError errorWithDomain:LCRecoveryErrorDomain code:LCRecoveryCloudPending
+        userInfo:@{NSLocalizedDescriptionKey: @"共享文件夹中的更新包正在同步，请等待 iCloud 完成后重试。"}];
+}
+
+static BOOL LCRecoveryValidHash(id value) {
+    return [value isKindOfClass:NSString.class]
+        && [value rangeOfString:@"^[A-Fa-f0-9]{64}$" options:NSRegularExpressionSearch].location != NSNotFound;
 }
 
 static NSUserDefaults *LCRecoveryDefaults(void) {
@@ -144,6 +156,23 @@ static BOOL LCRecoveryCopyVerified(NSURL *source, NSURL *destination, NSString *
     return NO;
 }
 
+static NSURL *LCRecoveryCopyMatchingPackage(NSURL *source, NSURL *destination, NSString *expected, NSError **error) {
+    NSFileManager *manager = NSFileManager.defaultManager;
+    if (![manager fileExistsAtPath:source.path]) return nil;
+    NSString *actual = LCRecoveryHash(source, error);
+    if (![actual isEqualToString:expected]) return nil;
+    if ([source.URLByStandardizingPath isEqual:destination.URLByStandardizingPath]) return destination;
+    if (![manager createDirectoryAtURL:destination.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:error]) return nil;
+    if ([manager fileExistsAtPath:destination.path]) {
+        if ([LCRecoveryHash(destination, error) isEqualToString:expected]) return destination;
+        if (error && !*error) *error = LCRecoveryError(@"安装临时文件已变化，请重新开始本次安装。");
+        return nil;
+    }
+    if (LCRecoveryCopyVerified(source, destination, expected, error)) return destination;
+    [manager removeItemAtURL:destination error:nil];
+    return nil;
+}
+
 static BOOL LCRecoveryReplace(NSURL *source, NSURL *destination, NSError **error) {
     NSFileManager *manager = NSFileManager.defaultManager;
     if (![manager fileExistsAtPath:destination.path]) return [manager moveItemAtURL:source toURL:destination error:error];
@@ -173,6 +202,8 @@ static BOOL LCRecoveryCachePackage(NSURL *zip, NSURL *bundle, NSURL *root, NSErr
     if (!saved) [manager removeItemAtURL:stage error:nil];
     if (!saved && error && !*error) *error = LCRecoveryError(@"完整 ZIP 与本次更新不匹配，原备份未被替换。");
     if (saved) LCRecoveryRecord(@{@"cacheBuild": receipt[@"build"], @"error": @""});
+    NSURL *downloaded = [root URLByAppendingPathComponent:LCRecoveryDownloadedZIP];
+    if (saved && [hash isEqualToString:LCRecoveryHash(downloaded, nil)]) [manager removeItemAtURL:downloaded error:nil];
     return saved;
 }
 
@@ -219,6 +250,86 @@ static NSURL *LCRecoveryResolveDirectory(NSError **error) {
     return url;
 }
 
+static BOOL LCRecoveryCloudNeedsDownload(NSDictionary *values) {
+    if (![values[NSURLIsUbiquitousItemKey] isEqual:@YES]) return NO;
+    return [values[NSURLUbiquitousItemIsDownloadingKey] isEqual:@YES]
+        || ![values[NSURLUbiquitousItemDownloadingStatusKey] isEqual:NSURLUbiquitousItemDownloadingStatusCurrent];
+}
+
+static BOOL LCRecoverySharedPackageReady(NSURL *zip, NSError **error) {
+    NSDictionary *kind = [zip resourceValuesForKeys:@[NSURLIsUbiquitousItemKey] error:error];
+    if (!kind) return NO;
+    if (![kind[NSURLIsUbiquitousItemKey] isEqual:@YES]) return YES;
+    NSArray *keys = @[NSURLIsUbiquitousItemKey, NSURLUbiquitousItemDownloadingStatusKey,
+                      NSURLUbiquitousItemIsDownloadingKey, NSURLUbiquitousItemDownloadingErrorKey];
+    NSDictionary *values = [zip resourceValuesForKeys:keys error:error];
+    if (!values) return NO;
+    NSError *cloudError = values[NSURLUbiquitousItemDownloadingErrorKey];
+    if ([cloudError isKindOfClass:NSError.class]) {
+        if (error) *error = LCRecoveryError([@"无法读取 iCloud 更新包，请检查同步状态后重试。" stringByAppendingString:cloudError.localizedDescription]);
+        return NO;
+    }
+    if (!LCRecoveryCloudNeedsDownload(values)) return YES;
+    if (![NSFileManager.defaultManager startDownloadingUbiquitousItemAtURL:zip error:error]) return NO;
+    if (error) *error = LCRecoveryPendingError();
+    return NO;
+}
+
+static NSURL *LCRecoveryReadSharedPackage(NSURL *directory, NSString *expected, NSURL *destination, NSError **error) {
+    NSFileManager *manager = NSFileManager.defaultManager;
+    NSArray<NSURL *> *contents = [manager contentsOfDirectoryAtURL:directory includingPropertiesForKeys:nil options:0 error:error];
+    if (!contents) return nil;
+    NSArray *names = [contents valueForKey:@"lastPathComponent"];
+    NSString *placeholder = [NSString stringWithFormat:@".%@.icloud", LCRecoveryZIP];
+    BOOL present = [names containsObject:LCRecoveryZIP] || [names containsObject:placeholder];
+    BOOL saving = [names containsObject:@".livecontainer-write-lock"] || [names containsObject:@".livecontainer-pending-app"];
+    if (!present) { if (saving && error) *error = LCRecoveryPendingError(); return nil; }
+    NSURL *zip = [directory URLByAppendingPathComponent:LCRecoveryZIP];
+    if ([names containsObject:placeholder] && ![manager fileExistsAtPath:zip.path]) {
+        if ([manager startDownloadingUbiquitousItemAtURL:zip error:error] && error) *error = LCRecoveryPendingError();
+        return nil;
+    }
+    if (!LCRecoverySharedPackageReady(zip, error)) return nil;
+    __block NSURL *result = nil;
+    __block NSError *readError = nil;
+    NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+    [coordinator coordinateReadingItemAtURL:zip options:NSFileCoordinatorReadingWithoutChanges error:error byAccessor:^(NSURL *url) {
+        if (![manager fileExistsAtPath:url.path]) readError = LCRecoveryPendingError();
+        else result = LCRecoveryCopyMatchingPackage(url, destination, expected, &readError);
+    }];
+    if (!result && error && !*error) *error = readError ?: (saving ? LCRecoveryPendingError() : nil);
+    return result;
+}
+
+static NSURL *LCRecoveryFindPackage(NSURL *root, NSString *expected, NSURL *destination, NSError **error) {
+    NSArray *candidates = @[destination, [root URLByAppendingPathComponent:LCRecoveryDownloadedZIP],
+        [root URLByAppendingPathComponent:@"download-pending.zip"],
+        [root URLByAppendingPathComponent:[@"cache/" stringByAppendingString:LCRecoveryZIP]]];
+    for (NSURL *candidate in candidates) {
+        NSURL *result = LCRecoveryCopyMatchingPackage(candidate, destination, expected, error);
+        if (result || (error && *error)) return result;
+    }
+    if (![LCRecoveryDefaults() dataForKey:LCRecoveryBookmarkKey]) return nil;
+    NSURL *directory = LCRecoveryResolveDirectory(error);
+    if (!directory) return nil;
+    BOOL scoped = [directory startAccessingSecurityScopedResource];
+    NSURL *result = LCRecoveryReadSharedPackage(directory, expected, destination, error);
+    if (scoped) [directory stopAccessingSecurityScopedResource];
+    return result;
+}
+
+static BOOL LCRecoveryRetainDownload(NSURL *zip, NSString *expected, NSURL *root, NSError **error) {
+    NSURL *cached = [root URLByAppendingPathComponent:[@"cache/" stringByAppendingString:LCRecoveryZIP]];
+    NSURL *current = [root URLByAppendingPathComponent:LCRecoveryDownloadedZIP];
+    if ([expected isEqualToString:LCRecoveryHash(cached, nil)] || [expected isEqualToString:LCRecoveryHash(current, nil)]) return YES;
+    NSFileManager *manager = NSFileManager.defaultManager;
+    NSURL *pending = [root URLByAppendingPathComponent:@"download-pending.zip"];
+    [manager removeItemAtURL:pending error:nil];
+    BOOL saved = LCRecoveryCopyVerified(zip, pending, expected, error) && LCRecoveryReplace(pending, current, error);
+    if (!saved) [manager removeItemAtURL:pending error:nil];
+    return saved;
+}
+
 static BOOL LCRecoveryPrepareExport(NSURL *root, NSURL *stage, NSError **error) {
     NSURL *cache = [root URLByAppendingPathComponent:@"cache"];
     NSDictionary *receipt = LCRecoveryReadJSON([cache URLByAppendingPathComponent:@"receipt.json"]);
@@ -231,6 +342,11 @@ static BOOL LCRecoveryPrepareExport(NSURL *root, NSURL *stage, NSError **error) 
 
 static BOOL LCRecoveryPublish(NSURL *stage, NSURL *directory, NSError **error) {
     NSFileManager *manager = NSFileManager.defaultManager;
+    NSURL *existing = [directory URLByAppendingPathComponent:LCRecoveryZIP];
+    NSString *expected = LCRecoveryHash([stage URLByAppendingPathComponent:LCRecoveryZIP], nil);
+    BOOL sameZIP = expected && [expected isEqualToString:LCRecoveryHash(existing, nil)];
+    BOOL needsEntry = ![manager fileExistsAtPath:[directory URLByAppendingPathComponent:@"install-local.sh"].path];
+    if (sameZIP && !needsEntry) return YES;
     NSURL *lock = [directory URLByAppendingPathComponent:@".livecontainer-write-lock" isDirectory:YES];
     if (mkdir(lock.path.fileSystemRepresentation, 0700) != 0) {
         if (error) *error = LCRecoveryError(@"保存位置正在被使用。如上次保存已中断，请删除文件夹内的 .livecontainer-write-lock 后重试。");
@@ -241,8 +357,9 @@ static BOOL LCRecoveryPublish(NSURL *stage, NSURL *directory, NSError **error) {
     NSURL *pending = [directory URLByAppendingPathComponent:@".livecontainer-pending-app" isDirectory:YES];
     [manager removeItemAtURL:pending error:nil];
     BOOL success = [manager createDirectoryAtURL:pending withIntermediateDirectories:NO attributes:nil error:error];
-    BOOL needsEntry = ![manager fileExistsAtPath:[directory URLByAppendingPathComponent:@"install-local.sh"].path];
-    NSArray *files = needsEntry ? @[@"install-local.sh", LCRecoveryZIP] : @[LCRecoveryZIP];
+    NSMutableArray *files = [NSMutableArray array];
+    if (needsEntry) [files addObject:@"install-local.sh"];
+    if (!sameZIP) [files addObject:LCRecoveryZIP];
     for (NSString *name in files) {
         if (!success) break;
         NSURL *source = [stage URLByAppendingPathComponent:name];
@@ -320,6 +437,43 @@ static BOOL LCRecoveryPerform(BOOL (^operation)(NSURL *, NSError **), NSError **
 }
 
 @implementation LCRecoveryBackup
+
++ (void)reusePackageWithSHA256:(NSString *)sha256 destination:(NSURL *)destination completion:(void (^)(NSURL *, NSError *))completion {
+    if (!LCRecoveryValidHash(sha256) || !destination.isFileURL) {
+        completion(nil, LCRecoveryError(@"更新源缺少有效的安装包校验信息，请重新检查更新。"));
+        return;
+    }
+    NSString *expected = sha256.lowercaseString;
+    LCRecoveryBeginActivity();
+    dispatch_async(LCRecoveryQueue(), ^{
+        __block NSURL *result = nil;
+        NSError *failure = nil;
+        LCRecoveryPerform(^BOOL(NSURL *root, NSError **operationError) {
+            result = LCRecoveryFindPackage(root, expected, destination, operationError);
+            return !*operationError;
+        }, &failure);
+        LCRecoveryEndActivity();
+        completion(result, failure);
+    });
+}
+
++ (BOOL)retainDownloadedPackage:(NSURL *)zip SHA256:(NSString *)sha256 error:(NSError **)error {
+    if (!LCRecoveryValidHash(sha256)) {
+        if (error) *error = LCRecoveryError(@"更新源缺少有效的安装包校验信息，请重新检查更新。");
+        return NO;
+    }
+    LCRecoveryBeginActivity();
+    __block BOOL saved = NO;
+    __block NSError *failure = nil;
+    dispatch_sync(LCRecoveryQueue(), ^{
+        saved = LCRecoveryPerform(^BOOL(NSURL *root, NSError **operationError) {
+            return LCRecoveryRetainDownload(zip, sha256.lowercaseString, root, operationError);
+        }, &failure);
+    });
+    LCRecoveryEndActivity();
+    if (error) *error = failure;
+    return saved;
+}
 
 + (NSURL *)preparePackage:(NSURL *)zip destination:(NSURL *)destination error:(NSError **)error {
     LCRecoveryBeginActivity();
