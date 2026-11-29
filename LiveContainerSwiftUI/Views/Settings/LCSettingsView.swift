@@ -282,7 +282,7 @@ struct LCSettingsView: View {
                         Text("lc.settings.dataManagement".loc)
                     }
                     if LCSharedUtils.hostAppBundle().object(forInfoDictionaryKey: "LCRecoveryFormatVersion") != nil {
-                        NavigationLink("本地恢复备份") { LCRecoveryBackupView() }
+                        NavigationLink("三合一维护") { LCCombinedMaintenanceView() }
                     }
                 }
                 

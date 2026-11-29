@@ -25,6 +25,15 @@
 + (BOOL)builtInAppExists:(NSString *)identifier;
 @end
 
+// One configuration owned by Live, readable from each embedded application.
+@interface LCCombinedSettings : NSObject
++ (NSDictionary<NSString *, id> * _Nonnull)configuration;
++ (BOOL)updateConfiguration:(NSDictionary<NSString *, id> * _Nonnull)changes error:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(update(_:));
++ (NSURL * _Nullable)normalizedUpdateURL:(NSString * _Nonnull)address NS_SWIFT_NAME(normalizedUpdateURL(_:));
++ (NSURL * _Nullable)customVPNURL:(NSString * _Nonnull)address NS_SWIFT_NAME(customVPNURL(_:));
++ (NSURL * _Nullable)vpnLaunchURLWithCallbackScheme:(NSString * _Nonnull)scheme NS_SWIFT_NAME(vpnLaunchURL(callbackScheme:));
+@end
+
 // Recovery files live in the host's shared container, including during self update.
 @interface LCRecoveryBackup : NSObject
 + (NSDictionary<NSString *, id> * _Nonnull)status NS_SWIFT_NAME(status());
