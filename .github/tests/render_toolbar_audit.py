@@ -211,6 +211,10 @@ def render_family(requested_family, app, output):
         resource['finished_at'] = datetime.now(timezone.utc).isoformat()
         resource['cleanup_attempted'] = True
         (output / 'resources.json').write_text(json.dumps(resource, indent=2))
+        # The existing workflow uploads only the top level of its output path.
+        for file in output.iterdir():
+            if file.suffix in {'.png', '.json', '.txt', '.mp4'}:
+                shutil.copy2(file, output.parent / f'{family}-{file.name}')
 
 
 if __name__ == '__main__':
