@@ -176,7 +176,7 @@ public struct DownloadAlertModifier: ViewModifier {
     public func body(content: Content) -> some View {
         content.sheet(isPresented: Binding(
             get: { helper.isDownloading },
-            set: { if !$0 { helper.cancel() } })) {
+            set: { _ in })) {
             DownloadAlert(helper: helper)
         }
     }
