@@ -1,14 +1,9 @@
 #import "LCSharedUtils.h"
 #import <CommonCrypto/CommonDigest.h>
-#import <dlfcn.h>
 #import <fcntl.h>
 #import <sys/file.h>
 #import <sys/stat.h>
 #import <unistd.h>
-
-@interface NSObject (LCRecoveryArchiver)
-- (NSData *)zippedDataForURL:(NSURL *)url;
-@end
 
 static NSString *const LCRecoveryIPA = @"LiveContainer+SideStore+SideInstaller.ipa";
 static NSString *const LCRecoveryZIP = @"LiveContainer-triple-local.zip";
@@ -83,44 +78,9 @@ static BOOL LCRecoveryValidBuild(NSString *build) {
     return [build rangeOfString:@"^[0-9]+(\\.[0-9]+){0,2}$" options:NSRegularExpressionSearch].location != NSNotFound;
 }
 
-static BOOL LCRecoverySensitive(NSURL *file) {
-    NSString *name = file.lastPathComponent.lowercaseString;
-    return [name hasSuffix:@".p12"] || [name hasSuffix:@".pfx"] || [name hasSuffix:@".mobiledevicepairing"]
-        || [name isEqualToString:@"altpairingfile.dat"] || [name hasPrefix:@"pairingfile_"]
-        || [name isEqualToString:@"rp_pairing_file.plist"] || [name isEqualToString:@"combined_pairing_file.plist"];
-}
+#import "LCRecoveryPackage.h"
 
-static BOOL LCRecoveryContainsSensitive(NSURL *bundle) {
-    NSDirectoryEnumerator *files = [NSFileManager.defaultManager enumeratorAtURL:bundle includingPropertiesForKeys:nil options:0 errorHandler:nil];
-    for (NSURL *file in files) if (LCRecoverySensitive(file)) return YES;
-    return NO;
-}
-
-static BOOL LCRecoverySanitizeBundle(NSURL *bundle, NSError **error) {
-    NSFileManager *manager = NSFileManager.defaultManager;
-    NSArray *files = [[manager enumeratorAtURL:bundle includingPropertiesForKeys:nil options:0 errorHandler:nil] allObjects];
-    for (NSURL *file in files) {
-        if (LCRecoverySensitive(file) && ![manager removeItemAtURL:file error:error]) return NO;
-        if (![file.lastPathComponent isEqualToString:@"Info.plist"]) continue;
-        NSMutableDictionary *info = [[NSDictionary dictionaryWithContentsOfURL:file] mutableCopy];
-        if (!info) continue;
-        for (NSString *key in @[@"ALTCertificateID", @"LCCombinedBootstrapCertificatePassword", @"LCCombinedBootstrapCertificateSerial", @"LCCombinedSelfSignReceipt"]) [info removeObjectForKey:key];
-        if (![info writeToURL:file error:error]) return NO;
-    }
-    return YES;
-}
-
-static BOOL LCRecoveryArchive(NSURL *directory, NSURL *output, NSError **error) {
-    dlopen("/System/Library/PrivateFrameworks/PassKitCore.framework/PassKitCore", RTLD_LAZY);
-    id archiver = [NSClassFromString(@"PKZipArchiver") new];
-    if (![archiver respondsToSelector:@selector(zippedDataForURL:)]) {
-        if (error) *error = LCRecoveryError(@"系统无法创建本地恢复包。");
-        return NO;
-    }
-    NSData *archive = [archiver zippedDataForURL:directory];
-    if (!archive.length) { if (error) *error = LCRecoveryError(@"创建本地恢复包失败。"); return NO; }
-    return [archive writeToURL:output options:NSDataWritingAtomic error:error];
-}
+static NSURL *LCRecoveryResolveDirectory(NSError **error);
 
 static BOOL LCRecoveryHasExecutable(NSURL *bundle) {
     NSDictionary *info = [NSDictionary dictionaryWithContentsOfURL:[bundle URLByAppendingPathComponent:@"Info.plist"]];
@@ -144,15 +104,14 @@ static NSDictionary *LCRecoveryBundleInfo(NSURL *bundle, NSError **error) {
             return nil;
         }
     }
-    for (NSString *path in @[@"Recovery/install.sh", @"Recovery/install-local.sh", @"Recovery/siboot-aarch64"]) {
+    for (NSString *path in @[@"Recovery/install.sh", @"Recovery/install-local.sh"]) {
         if (![NSFileManager.defaultManager fileExistsAtPath:[bundle URLByAppendingPathComponent:path].path]) {
             if (error) *error = LCRecoveryError(@"当前安装包缺少离线恢复文件，请先安装完整新版。");
             return nil;
         }
     }
     NSString *expected = info[@"LCRecoveryBootstrapSHA256"];
-    NSString *actual = LCRecoveryHash([bundle URLByAppendingPathComponent:@"Recovery/siboot-aarch64"], error);
-    if (![expected isKindOfClass:NSString.class] || expected.length != 64 || ![expected isEqualToString:actual]) {
+    if (![expected isKindOfClass:NSString.class] || expected.length != 64 || [info[@"LCRecoveryFormatVersion"] intValue] != 2) {
         if (error && !*error) *error = LCRecoveryError(@"本地安装器校验失败。");
         return nil;
     }
@@ -174,50 +133,49 @@ static BOOL LCRecoveryReplace(NSURL *source, NSURL *destination, NSError **error
     return [manager replaceItemAtURL:destination withItemAtURL:source backupItemName:nil options:0 resultingItemURL:nil error:error];
 }
 
-static BOOL LCRecoveryCache(NSURL *ipa, NSURL *bundle, NSURL *root, NSError **error) {
-    NSDictionary *info = LCRecoveryBundleInfo(bundle, error);
-    if (!info) return NO;
+static BOOL LCRecoveryCachePackage(NSURL *zip, NSURL *bundle, NSURL *root, NSError **error) {
     NSFileManager *manager = NSFileManager.defaultManager;
     NSURL *stage = [root URLByAppendingPathComponent:@"cache-pending" isDirectory:YES];
     [manager removeItemAtURL:stage error:nil];
     if (![manager createDirectoryAtURL:stage withIntermediateDirectories:YES attributes:nil error:error]) return NO;
-    NSURL *destination = [stage URLByAppendingPathComponent:LCRecoveryIPA];
-    BOOL copied = NO;
-    if (ipa && !LCRecoveryContainsSensitive(bundle)) {
-        copied = [manager copyItemAtURL:ipa toURL:destination error:error];
-    } else {
-        NSURL *payload = [stage URLByAppendingPathComponent:@"archive/Payload/LiveContainer.app" isDirectory:YES];
-        copied = [manager createDirectoryAtURL:payload.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:error]
-            && [manager copyItemAtURL:bundle toURL:payload error:error]
-            && LCRecoverySanitizeBundle(payload, error)
-            && LCRecoveryArchive(payload.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent, destination, error);
-        [manager removeItemAtURL:[stage URLByAppendingPathComponent:@"archive"] error:nil];
-    }
-    NSString *hash = copied ? LCRecoveryHash(destination, error) : nil;
-    if (!hash) { [manager removeItemAtURL:stage error:nil]; return NO; }
-    NSDictionary *receipt = @{@"build": info[@"CFBundleVersion"], @"ipaSHA256": hash,
-        @"bootstrapSHA256": info[@"LCRecoveryBootstrapSHA256"], @"kind": ipa ? @"download" : @"installed-bundle"};
-    BOOL saved = LCRecoveryWriteJSON(receipt, [stage URLByAppendingPathComponent:@"receipt.json"], error);
-    for (NSString *name in @[@"install.sh", @"install-local.sh"]) {
-        if (!saved) break;
-        saved = [manager copyItemAtURL:[bundle URLByAppendingPathComponent:[@"Recovery/" stringByAppendingString:name]]
-                                toURL:[stage URLByAppendingPathComponent:name] error:error];
-    }
-    if (saved) saved = LCRecoveryReplace(stage, [root URLByAppendingPathComponent:@"cache" isDirectory:YES], error);
+    NSURL *snapshot = [stage URLByAppendingPathComponent:LCRecoveryZIP];
+    NSURL *unpacked = [stage URLByAppendingPathComponent:@"unpacked"];
+    BOOL copied = [manager copyItemAtURL:zip toURL:snapshot error:error];
+    NSDictionary *receipt = copied ? LCRecoveryUnpackPackage(snapshot, unpacked, error) : nil;
+    NSDictionary *info = bundle ? LCRecoveryBundleInfo(bundle, error) : nil;
+    BOOL matches = receipt && (!bundle || (info
+        && [receipt[@"build"] isEqual:info[@"CFBundleVersion"]] && [receipt[@"bootstrapSHA256"] isEqual:info[@"LCRecoveryBootstrapSHA256"]]));
+    NSMutableDictionary *record = matches ? [receipt mutableCopy] : nil;
+    NSString *hash = matches ? LCRecoveryHash(snapshot, error) : nil;
+    if (hash) record[@"zipSHA256"] = hash;
+    [manager removeItemAtURL:unpacked error:nil];
+    BOOL saved = hash && LCRecoveryWriteJSON(record, [stage URLByAppendingPathComponent:@"receipt.json"], error)
+        && LCRecoveryReplace(stage, [root URLByAppendingPathComponent:@"cache" isDirectory:YES], error);
     if (!saved) [manager removeItemAtURL:stage error:nil];
-    if (saved) LCRecoveryRecord(@{@"cacheBuild": info[@"CFBundleVersion"], @"error": @""});
+    if (!saved && error && !*error) *error = LCRecoveryError(@"完整 ZIP 与本次更新不匹配，原备份未被替换。");
+    if (saved) LCRecoveryRecord(@{@"cacheBuild": receipt[@"build"], @"error": @""});
     return saved;
 }
 
 static BOOL LCRecoveryEnsureCache(NSURL *root, NSError **error) {
     NSURL *cache = [root URLByAppendingPathComponent:@"cache" isDirectory:YES];
     NSDictionary *receipt = LCRecoveryReadJSON([cache URLByAppendingPathComponent:@"receipt.json"]);
-    NSString *hash = receipt[@"ipaSHA256"];
+    NSString *hash = receipt[@"zipSHA256"];
     NSString *build = receipt[@"build"];
     NSString *installed = [LCSharedUtils.hostAppBundle objectForInfoDictionaryKey:@"CFBundleVersion"];
     BOOL current = LCRecoveryValidBuild(build) && [build compare:installed options:NSNumericSearch] != NSOrderedAscending;
-    if (current && hash.length == 64 && [hash isEqualToString:LCRecoveryHash([cache URLByAppendingPathComponent:LCRecoveryIPA], nil)]) return YES;
-    return LCRecoveryCache(nil, LCSharedUtils.hostAppBundle.bundleURL, root, error);
+    if (current && [receipt[@"format"] intValue] == 2 && hash.length == 64
+        && [hash isEqualToString:LCRecoveryHash([cache URLByAppendingPathComponent:LCRecoveryZIP], nil)]) return YES;
+    NSURL *directory = LCRecoveryResolveDirectory(nil);
+    BOOL scoped = [directory startAccessingSecurityScopedResource];
+    __block BOOL imported = NO;
+    NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+    if (directory) [coordinator coordinateReadingItemAtURL:[directory URLByAppendingPathComponent:LCRecoveryZIP]
+        options:0 error:nil byAccessor:^(NSURL *url) { imported = LCRecoveryCachePackage(url, LCSharedUtils.hostAppBundle.bundleURL, root, nil); }];
+    if (scoped) [directory stopAccessingSecurityScopedResource];
+    if (imported) return YES;
+    if (error) *error = LCRecoveryError(@"尚无本版完整 ZIP。请先完成一次三合一更新，或将本版 ZIP 放到保存位置；之后可直接保存，无需重复下载。");
+    return NO;
 }
 
 static NSURL *LCRecoveryResolveDirectory(NSError **error) {
@@ -238,31 +196,13 @@ static NSURL *LCRecoveryResolveDirectory(NSError **error) {
 }
 
 static BOOL LCRecoveryPrepareExport(NSURL *root, NSURL *stage, NSError **error) {
-    NSFileManager *manager = NSFileManager.defaultManager;
-    NSURL *cache = [root URLByAppendingPathComponent:@"cache" isDirectory:YES];
+    NSURL *cache = [root URLByAppendingPathComponent:@"cache"];
     NSDictionary *receipt = LCRecoveryReadJSON([cache URLByAppendingPathComponent:@"receipt.json"]);
-    NSURL *zipRoot = [stage URLByAppendingPathComponent:@"content/siboot-local" isDirectory:YES];
-    NSURL *assets = [zipRoot URLByAppendingPathComponent:@"assets" isDirectory:YES];
-    if (![manager createDirectoryAtURL:assets withIntermediateDirectories:YES attributes:nil error:error]) return NO;
-    if (!LCRecoveryCopyVerified([cache URLByAppendingPathComponent:LCRecoveryIPA], [stage URLByAppendingPathComponent:LCRecoveryIPA], receipt[@"ipaSHA256"], error)) return NO;
-    if (![manager copyItemAtURL:[stage URLByAppendingPathComponent:LCRecoveryIPA] toURL:[assets URLByAppendingPathComponent:LCRecoveryIPA] error:error]) return NO;
-    NSString *script = [NSString stringWithContentsOfURL:[cache URLByAppendingPathComponent:@"install.sh"] encoding:NSUTF8StringEncoding error:error];
-    if (!script) return NO;
-    NSDictionary *tokens = @{@"__BUILD__": receipt[@"build"], @"__IPA_SHA256__": receipt[@"ipaSHA256"], @"__CORE_SHA256__": receipt[@"bootstrapSHA256"]};
-    for (NSString *token in tokens) script = [script stringByReplacingOccurrencesOfString:token withString:tokens[token]];
-    if (![script writeToURL:[zipRoot URLByAppendingPathComponent:@"install.sh"] atomically:YES encoding:NSUTF8StringEncoding error:error]) return NO;
-    NSURL *entry = [cache URLByAppendingPathComponent:@"install-local.sh"];
-    if (![manager copyItemAtURL:entry toURL:[stage URLByAppendingPathComponent:@"install-local.sh"] error:error]
-        || ![manager copyItemAtURL:entry toURL:[zipRoot URLByAppendingPathComponent:@"install-local.sh"] error:error]) return NO;
-    NSString *installerHash = LCRecoveryHash([zipRoot URLByAppendingPathComponent:@"install.sh"], error);
-    NSString *checksums = [NSString stringWithFormat:@"%@  install.sh\n%@  assets/%@\n", installerHash, receipt[@"ipaSHA256"], LCRecoveryIPA];
-    if (!installerHash || ![checksums writeToURL:[zipRoot URLByAppendingPathComponent:@"SHA256SUMS"] atomically:YES encoding:NSUTF8StringEncoding error:error]) return NO;
-    if (!LCRecoveryArchive(zipRoot.URLByDeletingLastPathComponent, [stage URLByAppendingPathComponent:LCRecoveryZIP], error)) return NO;
-    [manager removeItemAtURL:zipRoot.URLByDeletingLastPathComponent error:nil];
-    NSMutableDictionary *exportReceipt = [receipt mutableCopy];
-    exportReceipt[@"zipSHA256"] = LCRecoveryHash([stage URLByAppendingPathComponent:LCRecoveryZIP], error);
-    if (!exportReceipt[@"zipSHA256"]) return NO;
-    return LCRecoveryWriteJSON(exportReceipt, [stage URLByAppendingPathComponent:@"recovery.json"], error);
+    NSURL *zip = [cache URLByAppendingPathComponent:LCRecoveryZIP];
+    if (!LCRecoveryCopyVerified(zip, [stage URLByAppendingPathComponent:LCRecoveryZIP], receipt[@"zipSHA256"], error)) return NO;
+    NSURL *entry = [stage URLByAppendingPathComponent:@"install-local.sh"];
+    return LCRecoveryExtract(zip, @{@"siboot-local/install-local.sh": entry}, nil, error)
+        && [receipt[@"entrySHA256"] isEqual:LCRecoveryHash(entry, error)];
 }
 
 static BOOL LCRecoveryPublish(NSURL *stage, NSURL *directory, NSError **error) {
@@ -277,14 +217,15 @@ static BOOL LCRecoveryPublish(NSURL *stage, NSURL *directory, NSError **error) {
     NSURL *pending = [directory URLByAppendingPathComponent:@".livecontainer-pending-app" isDirectory:YES];
     [manager removeItemAtURL:pending error:nil];
     BOOL success = [manager createDirectoryAtURL:pending withIntermediateDirectories:NO attributes:nil error:error];
-    NSArray *files = @[LCRecoveryIPA, @"install-local.sh", @"recovery.json", LCRecoveryZIP];
+    BOOL needsEntry = ![manager fileExistsAtPath:[directory URLByAppendingPathComponent:@"install-local.sh"].path];
+    NSArray *files = needsEntry ? @[@"install-local.sh", LCRecoveryZIP] : @[LCRecoveryZIP];
     for (NSString *name in files) {
         if (!success) break;
         NSURL *source = [stage URLByAppendingPathComponent:name];
         NSString *hash = LCRecoveryHash(source, error);
         success = hash && LCRecoveryCopyVerified(source, [pending URLByAppendingPathComponent:name], hash, error);
     }
-    // The ZIP is the commit point. Its checked installer never reads the loose IPA.
+    // Publish the ZIP atomically; an existing reusable entry is never rewritten.
     for (NSString *name in files) {
         if (!success) break;
         success = LCRecoveryReplace([pending URLByAppendingPathComponent:name], [directory URLByAppendingPathComponent:name], error);
@@ -302,8 +243,8 @@ static BOOL LCRecoveryValidateAutomaticCache(NSURL *root, NSString *expectedBuil
         if (error) *error = LCRecoveryError(@"本次更新的备份缓存已变化，自动保存未完成，原恢复包未被替换。");
         return NO;
     }
-    NSString *expectedHash = receipt[@"ipaSHA256"];
-    NSString *actualHash = LCRecoveryHash([cache URLByAppendingPathComponent:LCRecoveryIPA], error);
+    NSString *expectedHash = receipt[@"zipSHA256"];
+    NSString *actualHash = LCRecoveryHash([cache URLByAppendingPathComponent:LCRecoveryZIP], error);
     if (![expectedHash isKindOfClass:NSString.class] || expectedHash.length != 64 || ![expectedHash isEqualToString:actualHash]) {
         if (error && !*error) *error = LCRecoveryError(@"本次更新的备份缓存校验失败，原恢复包未被替换。");
         return NO;
@@ -355,6 +296,11 @@ static BOOL LCRecoveryPerform(BOOL (^operation)(NSURL *, NSError **), NSError **
 
 @implementation LCRecoveryBackup
 
++ (NSURL *)preparePackage:(NSURL *)zip destination:(NSURL *)destination error:(NSError **)error {
+    if (!LCRecoveryUnpackPackage(zip, destination, error)) return nil;
+    return [destination URLByAppendingPathComponent:LCRecoveryIPA];
+}
+
 + (NSDictionary<NSString *, id> *)status {
     NSUserDefaults *defaults = LCRecoveryDefaults();
     NSMutableDictionary *status = [[defaults dictionaryForKey:LCRecoveryStatusKey] mutableCopy] ?: [NSMutableDictionary new];
@@ -398,13 +344,13 @@ static BOOL LCRecoveryPerform(BOOL (^operation)(NSURL *, NSError **), NSError **
     [LCRecoveryDefaults() setBool:enabled forKey:LCRecoveryAutomaticKey];
 }
 
-+ (BOOL)captureIPA:(NSURL *)ipa bundleURL:(NSURL *)bundleURL error:(NSError **)error {
++ (BOOL)capturePackage:(NSURL *)zip bundleURL:(NSURL *)bundleURL error:(NSError **)error {
     __block BOOL success = NO;
     __block NSError *failure = nil;
     dispatch_sync(LCRecoveryQueue(), ^{
         @synchronized (self) { LCRecoveryBusy = YES; }
         success = LCRecoveryPerform(^BOOL(NSURL *root, NSError **operationError) {
-            return LCRecoveryCache(ipa, bundleURL, root, operationError);
+            return LCRecoveryCachePackage(zip, bundleURL, root, operationError);
         }, &failure);
         @synchronized (self) { LCRecoveryBusy = NO; }
     });

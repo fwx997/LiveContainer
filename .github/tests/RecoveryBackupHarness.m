@@ -27,94 +27,63 @@ static NSURL *fixture(NSString *name) {
 }
 
 static void makeBundle(void) {
-    NSURL *bundle = fixture(@"Fixture.app");
-    fixtureWrite(@"core", [bundle URLByAppendingPathComponent:@"Recovery/siboot-aarch64"]);
-    fixtureWrite(@"__BUILD__ __IPA_SHA256__ __CORE_SHA256__", [bundle URLByAppendingPathComponent:@"Recovery/install.sh"]);
-    fixtureWrite(@"local entry", [bundle URLByAppendingPathComponent:@"Recovery/install-local.sh"]);
-    for (NSString *path in @[@"Frameworks/SideStoreApp.framework", @"Frameworks/SideInstallerApp.framework", @"PlugIns/LiveProcess.appex", @"PlugIns/SideInstallerLiveActivity.appex"]) {
-        NSURL *child = [bundle URLByAppendingPathComponent:path];
-        fixtureWrite(@"binary", [child URLByAppendingPathComponent:@"Executable"]);
-        [@{@"CFBundleExecutable": @"Executable"} writeToURL:[child URLByAppendingPathComponent:@"Info.plist"] error:nil];
-    }
-    fixtureWrite(@"binary", [bundle URLByAppendingPathComponent:@"Executable"]);
-    NSDictionary *info = @{@"CFBundleIdentifier": @"com.livecontainer.recovery-test", @"CFBundleVersion": @"20261128.88", @"CFBundleExecutable": @"Executable",
-        @"LCEmbeddedApps": @[@"SideStore", @"SideInstaller"],
-        @"LCRecoveryBootstrapSHA256": LCRecoveryHash([bundle URLByAppendingPathComponent:@"Recovery/siboot-aarch64"], nil)};
-    expect([info writeToURL:[bundle URLByAppendingPathComponent:@"Info.plist"] error:nil], @"bundle info");
-    TestBundle = [NSBundle bundleWithURL:bundle];
+    TestBundle = [NSBundle bundleWithURL:fixture(@"Fixture.app")];
+    expect(TestBundle != nil, @"fixture host bundle");
 }
 
 static void cacheScenarios(void) {
     NSError *error = nil;
     NSURL *root = LCRecoveryRoot(&error);
-    NSURL *ipa = fixture(@"download.ipa");
-    fixtureWrite(@"download A", ipa);
-    expect(LCRecoveryCache(ipa, TestBundle.bundleURL, root, &error), @"capture raw package");
-    NSURL *cached = [root URLByAppendingPathComponent:@"cache/LiveContainer+SideStore+SideInstaller.ipa"];
-    NSString *first = LCRecoveryHash(cached, nil);
-    for (int iteration = 0; iteration < 8; iteration++) {
-        fixtureWrite([NSString stringWithFormat:@"download %d", iteration], ipa);
-        error = nil;
-        expect(LCRecoveryCache(ipa, TestBundle.bundleURL, root, &error), @"replace current cache");
-        expect(![NSFileManager.defaultManager fileExistsAtPath:[root URLByAppendingPathComponent:@"cache-pending"].path], @"no cache staging remains");
+    NSURL *zip = fixture(@"20261129.101.zip");
+    expect(LCRecoveryCachePackage(zip, TestBundle.bundleURL, root, &error), @"capture verified complete ZIP");
+    NSURL *cached = [root URLByAppendingPathComponent:[@"cache/" stringByAppendingString:LCRecoveryZIP]];
+    NSString *original = LCRecoveryHash(zip, nil);
+    expect([LCRecoveryHash(cached, nil) isEqual:original], @"cache reuses exact ZIP bytes");
+    for (int index = 0; index < 3; index++) {
+        expect(LCRecoveryCachePackage(zip, TestBundle.bundleURL, root, &error), @"repeat capture");
+        NSArray *files = [NSFileManager.defaultManager contentsOfDirectoryAtPath:[cached URLByDeletingLastPathComponent].path error:nil];
+        expect(files.count == 2, @"cache contains only ZIP and receipt");
     }
-    expect(![first isEqualToString:LCRecoveryHash(cached, nil)], @"current package replaced");
-    NSString *latest = LCRecoveryHash(cached, nil);
-    fixtureWrite(@"corrupt core", [TestBundle.bundleURL URLByAppendingPathComponent:@"Recovery/siboot-aarch64"]);
-    error = nil;
-    expect(!LCRecoveryCache(ipa, TestBundle.bundleURL, root, &error), @"reject corrupt core");
-    expect([latest isEqualToString:LCRecoveryHash(cached, nil)], @"keep previous valid cache on failure");
-    fixtureWrite(@"core", [TestBundle.bundleURL URLByAppendingPathComponent:@"Recovery/siboot-aarch64"]);
-    expect([[LCRecoveryBackup status][@"cacheBuild"] isEqualToString:@"20261128.88"], @"report cached version");
-}
-
-static void sanitationScenarios(void) {
-    NSURL *bundle = fixture(@"Sanitize.app");
-    fixtureWrite(@"secret", [bundle URLByAppendingPathComponent:@"ALTCertificate.p12"]);
-    fixtureWrite(@"pairing", [bundle URLByAppendingPathComponent:@"Frameworks/A.framework/ALTPairingFile.dat"]);
-    fixtureWrite(@"ordinary resource", [bundle URLByAppendingPathComponent:@"Resources/resource.dat"]);
-    [@{@"ALTCertificateID": @"secret-id", @"LCCombinedBootstrapCertificatePassword": @"secret-password", @"CFBundleVersion": @"7"}
-        writeToURL:[bundle URLByAppendingPathComponent:@"Info.plist"] error:nil];
-    expect(LCRecoveryContainsSensitive(bundle), @"detect embedded credentials");
-    NSError *error = nil;
-    expect(LCRecoverySanitizeBundle(bundle, &error), @"sanitize installed fallback");
-    expect(!LCRecoveryContainsSensitive(bundle), @"no credentials remain");
-    expect([NSFileManager.defaultManager fileExistsAtPath:[bundle URLByAppendingPathComponent:@"Resources/resource.dat"].path], @"keep application resources");
-    NSDictionary *info = [NSDictionary dictionaryWithContentsOfURL:[bundle URLByAppendingPathComponent:@"Info.plist"]];
-    expect(info[@"ALTCertificateID"] == nil && info[@"LCCombinedBootstrapCertificatePassword"] == nil, @"remove credential hints");
-    expect([info[@"CFBundleVersion"] isEqualToString:@"7"], @"keep version metadata");
+    for (NSString *name in @[@"bad-core.zip", @"bad-script.zip", @"bad-sums.zip", @"duplicate.zip", @"bare.ipa", @"20261129.102.zip"]) {
+        error = nil;
+        expect(!LCRecoveryCachePackage(fixture(name), TestBundle.bundleURL, root, &error), @"reject corrupt or mismatched update");
+        expect([LCRecoveryHash(cached, nil) isEqual:original], @"failed capture preserves complete ZIP");
+    }
+    NSURL *prepared = fixture(@"prepared");
+    NSURL *ipa = [LCRecoveryBackup preparePackage:zip destination:prepared error:&error];
+    expect(ipa != nil && [NSFileManager.defaultManager fileExistsAtPath:ipa.path], @"prepare inner IPA for installation");
+    expect([NSFileManager.defaultManager fileExistsAtPath:[prepared URLByAppendingPathComponent:@"siboot-aarch64"].path], @"prepare external siboot");
+    expect([[LCRecoveryBackup status][@"cacheBuild"] isEqual:@"20261129.101"], @"report cached ZIP build");
 }
 
 static void automaticCacheScenarios(void) {
     NSError *error = nil;
     NSURL *root = LCRecoveryRoot(&error);
-    NSURL *cache = [root URLByAppendingPathComponent:@"cache" isDirectory:YES];
-    NSURL *exported = fixture(@"ExistingExport/livecontainer/LiveContainer-triple-local.zip");
-    fixtureWrite(@"last complete recovery package", exported);
-    NSData *bookmark = [exported.URLByDeletingLastPathComponent bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:&error];
-    expect(bookmark != nil, @"configure existing recovery folder");
+    NSURL *directory = fixture(@"ExistingExport/livecontainer");
+    NSURL *entry = [directory URLByAppendingPathComponent:@"install-local.sh"];
+    fixtureWrite(@"keep reusable entry exactly", entry);
+    NSData *bookmark = [directory bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:&error];
+    expect(bookmark != nil, @"configure recovery folder");
     [LCRecoveryDefaults() setObject:bookmark forKey:LCRecoveryBookmarkKey];
+    expect(LCRecoverySave(root, @"20261129.101", &error), @"save downloaded update before replacement");
+    NSURL *exported = [directory URLByAppendingPathComponent:LCRecoveryZIP];
     NSString *original = LCRecoveryHash(exported, nil);
-    expect(LCRecoveryValidateAutomaticCache(root, @"20261128.88", &error), @"accept this update's intact cached package");
-    expect(!LCRecoverySave(root, @"20261128.89", &error), @"reject another update's cached build before export");
-    expect([error.localizedDescription containsString:@"备份缓存已变化"], @"reject precisely the build mismatch");
-    expect([original isEqualToString:LCRecoveryHash(exported, nil)], @"wrong build does not replace existing export");
-    fixtureWrite(@"damaged IPA", [cache URLByAppendingPathComponent:LCRecoveryIPA]);
-    error = nil;
-    expect(!LCRecoverySave(root, @"20261128.88", &error), @"corrupt automatic cache never falls back to installed bundle");
-    expect([error.localizedDescription containsString:@"备份缓存校验失败"], @"report corruption rather than trying installed fallback");
-    expect([original isEqualToString:LCRecoveryHash(exported, nil)], @"damaged cache leaves previous recovery untouched");
-    expect([LCRecoveryHash([cache URLByAppendingPathComponent:LCRecoveryIPA], nil) isEqualToString:LCRecoveryHash(fixture(@"download.ipa"), nil)] == NO,
-        @"failed auto-save did not replace the damaged cache with another input");
-    error = nil;
-    expect(LCRecoveryCache(fixture(@"download.ipa"), TestBundle.bundleURL, root, &error), @"later verified download repairs cache");
+    expect([original isEqual:LCRecoveryHash(fixture(@"20261129.101.zip"), nil)], @"export exact ZIP without repacking");
+    expect([NSFileManager.defaultManager contentsOfDirectoryAtPath:directory.path error:nil].count == 2, @"only entry and ZIP exported");
+    expect([[NSString stringWithContentsOfURL:entry encoding:NSUTF8StringEncoding error:nil] isEqual:@"keep reusable entry exactly"], @"existing entry unchanged");
+    expect(!LCRecoverySave(root, @"20261129.102", &error), @"wrong update build rejected");
+    expect([original isEqual:LCRecoveryHash(exported, nil)], @"wrong build leaves previous ZIP");
+    fixtureWrite(@"damaged", [root URLByAppendingPathComponent:[@"cache/" stringByAppendingString:LCRecoveryZIP]]);
+    expect(!LCRecoverySave(root, @"20261129.101", &error), @"damaged automatic cache rejected");
+    expect([original isEqual:LCRecoveryHash(exported, nil)], @"failed auto-save leaves previous ZIP");
+    expect(LCRecoverySave(root, nil, &error), @"manual save reuses ZIP already in selected folder");
 }
 
 static void publicationScenarios(void) {
     NSURL *stage = fixture(@"Export");
     NSURL *destination = fixture(@"External/livecontainer");
     NSFileManager *manager = NSFileManager.defaultManager;
-    for (NSString *name in @[LCRecoveryIPA, @"install-local.sh", @"recovery.json", LCRecoveryZIP]) fixtureWrite([@"new " stringByAppendingString:name], [stage URLByAppendingPathComponent:name]);
+    for (NSString *name in @[@"install-local.sh", LCRecoveryZIP]) fixtureWrite([@"new " stringByAppendingString:name], [stage URLByAppendingPathComponent:name]);
     fixtureWrite(@"old complete ZIP", [destination URLByAppendingPathComponent:LCRecoveryZIP]);
     NSURL *lock = [destination URLByAppendingPathComponent:@".livecontainer-write-lock"];
     [manager createDirectoryAtURL:lock withIntermediateDirectories:NO attributes:nil error:nil];
@@ -142,10 +111,9 @@ int main(int argc, char **argv) {
         makeBundle();
         cacheScenarios();
         automaticCacheScenarios();
-        sanitationScenarios();
         publicationScenarios();
         [[NSUserDefaults standardUserDefaults] removePersistentDomainForName:TestDefaults];
-        printf("Recovery production cache, export, locking and credential checks passed.\n");
+        printf("Recovery complete-ZIP cache, unchanged reusable entry and atomic export checks passed.\n");
     }
     return 0;
 }

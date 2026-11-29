@@ -5,7 +5,6 @@ umask 077
 build='__BUILD__'
 ipa_hash='__IPA_SHA256__'
 core_hash='__CORE_SHA256__'
-ipa_entry='Payload/LiveContainer.app/Recovery/siboot-aarch64'
 state="${SIBOOT_HOME:-$HOME/.siboot}"
 source_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 source_ipa="$source_dir/assets/LiveContainer+SideStore+SideInstaller.ipa"
@@ -46,7 +45,7 @@ matches "$source_ipa" "$ipa_hash" || fail 'The local IPA is incomplete; the prev
 stage=$(mktemp -d "$state/recovery-stage.XXXXXX")
 printf '%s\n' 'livecontainer-recovery-v1' > "$stage/.lc-recovery-stage"
 cp "$source_ipa" "$stage/LiveContainer+SideStore+SideInstaller.ipa"
-unzip -p "$source_ipa" "$ipa_entry" > "$stage/siboot-core" || fail 'The IPA has no complete recovery installer.'
+cp "$source_dir/assets/siboot-aarch64" "$stage/siboot-core" || fail 'The recovery ZIP has no complete installer.'
 matches "$stage/siboot-core" "$core_hash" || fail 'The embedded installer failed verification.'
 matches "$stage/LiveContainer+SideStore+SideInstaller.ipa" "$ipa_hash" || fail 'The cached IPA failed verification.'
 chmod 755 "$stage/siboot-core"

@@ -30,7 +30,8 @@
 + (NSDictionary<NSString *, id> * _Nonnull)status NS_SWIFT_NAME(status());
 + (BOOL)configureDirectory:(NSURL * _Nonnull)directory error:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(configureDirectory(_:));
 + (void)setAutomatic:(BOOL)enabled NS_SWIFT_NAME(setAutomatic(_:));
-+ (BOOL)captureIPA:(NSURL * _Nonnull)ipa bundleURL:(NSURL * _Nonnull)bundleURL error:(NSError * _Nullable * _Nullable)error;
++ (NSURL * _Nullable)preparePackage:(NSURL * _Nonnull)zip destination:(NSURL * _Nonnull)destination error:(NSError * _Nullable * _Nullable)error;
++ (BOOL)capturePackage:(NSURL * _Nonnull)zip bundleURL:(NSURL * _Nonnull)bundleURL error:(NSError * _Nullable * _Nullable)error;
 + (void)saveWithCompletion:(void (^ _Nonnull)(NSError * _Nullable error))completion NS_SWIFT_NAME(saveWithCompletion(_:));
 + (void)saveAutomaticallyForBuild:(NSString * _Nonnull)build completion:(void (^ _Nonnull)(NSError * _Nullable error))completion NS_SWIFT_NAME(saveAutomatically(forBuild:completion:));
 @end

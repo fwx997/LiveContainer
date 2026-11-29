@@ -8,6 +8,7 @@ EXPECTED='__SIBOOT_PACKAGE_SHA256__'
 ENTRY_EXPECTED='__SIBOOT_LOCAL_ENTRY_SHA256__'
 IPA_EXPECTED='__SIBOOT_IPA_SHA256__'
 INSTALLER_EXPECTED='__SIBOOT_INSTALLER_SHA256__'
+CORE_EXPECTED='__SIBOOT_CORE_SHA256__'
 BUILD='__SIBOOT_BUILD__'
 ARCHIVE='LiveContainer-triple-local.zip'
 PACKAGE_DIR="${SIBOOT_PACKAGE_DIR:-/var/minis/mounts/livecontainer}"
@@ -60,7 +61,8 @@ verified_local_zip() {
   unzip -p "$stage/$ARCHIVE" 'siboot-local/assets/LiveContainer+SideStore+SideInstaller.ipa' > "$stage/local-ipa" || return 1
   unzip -p "$stage/$ARCHIVE" siboot-local/install.sh > "$stage/local-installer" || return 1
   unzip -p "$stage/$ARCHIVE" siboot-local/install-local.sh > "$stage/local-entry" || return 1
-  matches "$stage/local-ipa" "$IPA_EXPECTED" && matches "$stage/local-installer" "$INSTALLER_EXPECTED" && matches "$stage/local-entry" "$ENTRY_EXPECTED"
+  unzip -p "$stage/$ARCHIVE" siboot-local/assets/siboot-aarch64 > "$stage/local-core" || return 1
+  matches "$stage/local-ipa" "$IPA_EXPECTED" && matches "$stage/local-installer" "$INSTALLER_EXPECTED" && matches "$stage/local-entry" "$ENTRY_EXPECTED" && matches "$stage/local-core" "$CORE_EXPECTED"
 }
 stage="$PACKAGE_DIR/.livecontainer-pending-cloud"
 [ ! -L "$stage" ] || fail 'The pending recovery directory cannot be a symlink.'
@@ -81,11 +83,8 @@ else
   archive="$stage/$ARCHIVE"
 fi
 unzip -p "$archive" siboot-local/install-local.sh > "$stage/install-local.sh" || fail 'The local entry is missing.'
-unzip -p "$archive" 'siboot-local/assets/LiveContainer+SideStore+SideInstaller.ipa' > "$stage/LiveContainer+SideStore+SideInstaller.ipa" || fail 'The IPA is missing.'
 matches "$stage/install-local.sh" "$ENTRY_EXPECTED" || fail 'The local entry did not match the release.'
-matches "$stage/LiveContainer+SideStore+SideInstaller.ipa" "$IPA_EXPECTED" || fail 'The IPA did not match the release.'
-mv -f "$stage/LiveContainer+SideStore+SideInstaller.ipa" "$PACKAGE_DIR/LiveContainer+SideStore+SideInstaller.ipa"
-mv -f "$stage/install-local.sh" "$PACKAGE_DIR/install-local.sh"
+if [ ! -f "$PACKAGE_DIR/install-local.sh" ]; then mv "$stage/install-local.sh" "$PACKAGE_DIR/install-local.sh"; fi
 # The ZIP is the commit point: the local entry reads only this complete file.
 if [ "$archive" != "$PACKAGE_DIR/$ARCHIVE" ]; then mv -f "$archive" "$PACKAGE_DIR/$ARCHIVE"; fi
 printf 'Saved build %s in: %s\n' "$BUILD" "$PACKAGE_DIR"

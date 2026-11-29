@@ -38,16 +38,19 @@ for name in install.sh SHA256SUMS assets/LiveContainer+SideStore+SideInstaller.i
 done
 script_sum=0
 ipa_sum=0
+core_sum=0
 while read -r checksum name extra; do
   [ "${#checksum}" = 64 ] && [ -z "$extra" ] || fail 'Invalid recovery checksum entry.'
   case "$checksum" in *[!0-9a-f]*) fail 'Invalid recovery checksum value.' ;; esac
   case "$name" in
     install.sh) script_sum=$((script_sum + 1)) ;;
     assets/LiveContainer+SideStore+SideInstaller.ipa) ipa_sum=$((ipa_sum + 1)) ;;
+    assets/siboot-aarch64) core_sum=$((core_sum + 1)) ;;
     *) fail 'Unexpected recovery checksum filename.' ;;
   esac
 done < "$work/SHA256SUMS"
-[ "$script_sum" = 1 ] && [ "$ipa_sum" = 1 ] || fail 'Incomplete recovery checksums.'
+[ "$script_sum" = 1 ] && [ "$ipa_sum" = 1 ] && [ "$core_sum" = 1 ] || fail 'Incomplete recovery checksums.'
+unzip -p "$archive" siboot-local/assets/siboot-aarch64 > "$work/assets/siboot-aarch64" || fail 'The recovery ZIP has no installer.'
 (cd "$work" && sha256sum -c SHA256SUMS) || fail 'Local files failed verification; the existing cache was kept.'
 sh "$work/install.sh" "$@" <&0 &
 child=$!

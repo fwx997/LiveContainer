@@ -11,7 +11,7 @@ private final class LCRecoveryBackupModel: ObservableObject {
     var configured: Bool { state["configured"] as? Bool ?? false }
     var automatic: Bool { state["automatic"] as? Bool ?? false }
     var directory: String { text("directoryName", fallback: "未选择") }
-    var cachedBuild: String { text("cacheBuild", fallback: LCSharedUtils.hostAppBundle().object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—") }
+    var cachedBuild: String { text("cacheBuild", fallback: "尚未缓存") }
     var exportedBuild: String { text("exportBuild", fallback: "尚未保存") }
 
     private func text(_ key: String, fallback: String) -> String {
@@ -64,7 +64,7 @@ struct LCRecoveryBackupView: View {
     var body: some View {
         Form {
             Section {
-                valueRow("本机安装包", value: model.cachedBuild)
+                valueRow("本机缓存 ZIP", value: model.cachedBuild)
                 valueRow("已备份版本", value: model.exportedBuild)
             } header: { Text("安装包") }
             Section {
@@ -86,7 +86,7 @@ struct LCRecoveryBackupView: View {
                 }
                 .disabled(!model.configured || model.working)
             } header: { Text("保存") } footer: {
-                Text("保存安装包和本地安装脚本。复用本机文件，无需重新下载。")
+                Text("直接保存已下载的完整 ZIP，无需重复下载或重新打包。已有的安装脚本继续复用；首次缺少脚本时会自动补齐。")
             }
             .disabled(model.working)
             Section {
@@ -171,7 +171,8 @@ private struct LCRecoveryInstructionsView: View {
             }
             Section("更换位置与自动保存") {
                 Text("保存位置随时可以更换。自动保存与“立即保存”共用同一位置；换位置后，在 Minis 中重新选择这个文件夹。")
-                Text("自动保存会在验证更新包后、系统替换正在运行的 Live 之前完成，避免更新后 Live 无法打开时没有恢复包。")
+                Text("第一次放入 install-local.sh 和完整 ZIP。以后自动保存和手动保存都只更新同名 ZIP，入口脚本继续使用。")
+                Text("自动保存会在验证更新 ZIP 后、系统替换正在运行的 Live 之前完成。")
                 Text("如果终端提示文件不存在，回到 Minis 的挂载设置重新启用该文件夹。不要在未挂载的位置手动创建同名空目录。")
             }
         }

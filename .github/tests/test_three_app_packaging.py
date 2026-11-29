@@ -111,10 +111,10 @@ class ThreeAppPackagingTests(unittest.TestCase):
     def test_recovery_bundle_contains_matching_installer_and_scripts(self):
         self.embed_installer()
         recovery = self.host / "Recovery"
-        self.assertEqual((recovery / "siboot-aarch64").read_bytes(), self.recovery_binary)
+        self.assertFalse((recovery / "siboot-aarch64").exists())
         info = plistlib.loads((self.host / "Info.plist").read_bytes())
         self.assertEqual(info["LCRecoveryBootstrapSHA256"], hashlib.sha256(self.recovery_binary).hexdigest())
-        self.assertEqual(info["LCRecoveryFormatVersion"], 1)
+        self.assertEqual(info["LCRecoveryFormatVersion"], 2)
         for name in ("install.sh", "install-local.sh"):
             source = Path(__file__).resolve().parents[1] / "recovery" / name
             self.assertEqual((recovery / name).read_bytes(), source.read_bytes().replace(b"\r\n", b"\n"))
@@ -132,7 +132,7 @@ class ThreeAppPackagingTests(unittest.TestCase):
         core.write_bytes(b"corrupt core")
         with self.assertRaisesRegex(ValueError, "offline recovery installer"):
             verify_combined(self.package(), self.sidestore, self.installer)
-        core.write_bytes(self.recovery_binary)
+        core.unlink()
         (self.host / "Recovery/install-local.sh").unlink()
         with self.assertRaisesRegex(ValueError, "IPA is missing"):
             verify_combined(self.package(), self.sidestore, self.installer)

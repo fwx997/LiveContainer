@@ -111,7 +111,7 @@ def synchronize_extension_versions(host, host_info):
 
 
 def embed_recovery(archive, host, host_info):
-    """Keep the matching installer with the IPA so recovery never redownloads it."""
+    """Pin the external ZIP installer without installing its binary in the IPA."""
     prefix = "CertificateReuseBuild/"
     try:
         binary = archive.read(prefix + "siboot-aarch64")
@@ -123,12 +123,11 @@ def embed_recovery(archive, host, host_info):
         raise ValueError("The embedded recovery installer failed verification")
     destination = host / "Recovery"
     destination.mkdir()
-    (destination / "siboot-aarch64").write_bytes(binary)
     for name in ("install.sh", "install-local.sh"):
         source = Path(__file__).parent / "recovery" / name
         (destination / name).write_bytes(source.read_bytes().replace(b"\r\n", b"\n"))
     host_info["LCRecoveryBootstrapSHA256"] = digest
-    host_info["LCRecoveryFormatVersion"] = 1
+    host_info["LCRecoveryFormatVersion"] = 2
 
 
 def embed(ipa, host, converter, update_url, license_path):
