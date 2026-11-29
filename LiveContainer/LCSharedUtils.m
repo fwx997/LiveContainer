@@ -637,6 +637,8 @@ static void LCShowCompanionMessage(NSString *message) {
     if (LCCompanionSwitchPending) return @"正在切换应用，请稍候。";
     if (LCCompanionHasPresentedSheet()) return @"请先完成或关闭当前弹窗，再切换应用。";
     if (LCCompanionActivities.count) return LCCompanionActivities.allValues.firstObject;
+    NSString *backupReason = [LCRecoveryBackup switchBlockReason];
+    if (backupReason.length) return backupReason;
     Class refresh = NSClassFromString(@"LCRefreshHandler");
     SEL refreshSelector = NSSelectorFromString(@"companionSwitchBlockReason");
     NSString *refreshReason = [refresh respondsToSelector:refreshSelector] ? ((id (*)(id, SEL))objc_msgSend)(refresh, refreshSelector) : nil;
@@ -777,6 +779,7 @@ static void LCShowCompanionMessage(NSString *message) {
     UINavigationItem *item = top.navigationItem;
     NSArray *expectedItems = isRoot ? item.leftBarButtonItems : item.rightBarButtonItems;
     for (UIBarButtonItem *existing in expectedItems) {
+        if ([existing.customView.accessibilityIdentifier isEqualToString:@"lc.companion.group"]) return;
         if (![existing.accessibilityIdentifier isEqualToString:LCCompanionMenuID]) continue;
         if ([existing.customView isKindOfClass:UIButton.class]) {
             [(UIButton *)existing.customView setImage:[self currentNavigationIcon] forState:UIControlStateNormal];

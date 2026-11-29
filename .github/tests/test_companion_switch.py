@@ -34,10 +34,17 @@ class CompanionHarnessTests(unittest.TestCase):
         self.assertLess(update.index("if (isRoot && !NSUserDefaults.builtInAppIdentifier) return;"),
                         update.index("top.navigationItem"))
         views = ROOT / "LiveContainerSwiftUI/Views"
-        for name in ("LCAltStoreSourcesView.swift",
-                     "LCTweaksView.swift", "Settings/LCSettingsView.swift"):
+        for name in ("LCTweaksView.swift", "Settings/LCSettingsView.swift"):
             with self.subTest(tab=name):
                 self.assertEqual((views / name).read_text(encoding="utf-8").count("LCCompanionToolbarItem"), 1)
+        sources = (views / "LCAltStoreSourcesView.swift").read_text(encoding="utf-8")
+        toolbar = production_method(sources, ".toolbar {")
+        leading = production_method(toolbar, "ToolbarItem(placement: .topBarLeading)")
+        trailing = production_method(toolbar, "ToolbarItem(placement: .topBarTrailing)")
+        self.assertIn("LCAddAndCompanionControl", leading)
+        self.assertIn("isManagingSources = true", leading)
+        self.assertIn("await viewModel.refreshAllSources()", trailing)
+        self.assertIn("viewModel.isRefreshingAll", trailing)
 
     def test_app_list_offers_install_and_switch_together(self):
         views = ROOT / "LiveContainerSwiftUI/Views"

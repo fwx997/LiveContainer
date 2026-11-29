@@ -11,7 +11,18 @@ static NSString *const LCRecoveryErrorDomain = @"LCRecoveryBackup";
 static NSString *const LCRecoveryBookmarkKey = @"LCRecoveryDirectoryBookmark";
 static NSString *const LCRecoveryAutomaticKey = @"LCRecoveryAutomatic";
 static NSString *const LCRecoveryStatusKey = @"LCRecoveryStatus";
-static BOOL LCRecoveryBusy;
+static NSUInteger LCRecoveryActivities;
+
+static void LCRecoveryBeginActivity(void) {
+    @synchronized (LCRecoveryBackup.class) { LCRecoveryActivities++; }
+}
+
+static void LCRecoveryEndActivity(void) {
+    @synchronized (LCRecoveryBackup.class) {
+        NSCAssert(LCRecoveryActivities > 0, @"Unbalanced recovery activity");
+        if (LCRecoveryActivities > 0) LCRecoveryActivities--;
+    }
+}
 
 static NSError *LCRecoveryError(NSString *message) {
     return [NSError errorWithDomain:LCRecoveryErrorDomain code:1 userInfo:@{NSLocalizedDescriptionKey: message}];
@@ -78,6 +89,11 @@ static BOOL LCRecoveryValidBuild(NSString *build) {
     return [build rangeOfString:@"^[0-9]+(\\.[0-9]+){0,2}$" options:NSRegularExpressionSearch].location != NSNotFound;
 }
 
+static BOOL LCRecoveryValidRevision(id revision) {
+    if (![revision isKindOfClass:NSString.class] || ![revision length] || [revision length] > 160) return NO;
+    return [revision rangeOfString:@"^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$" options:NSRegularExpressionSearch].location != NSNotFound;
+}
+
 #import "LCRecoveryPackage.h"
 
 static NSURL *LCRecoveryResolveDirectory(NSError **error);
@@ -111,7 +127,8 @@ static NSDictionary *LCRecoveryBundleInfo(NSURL *bundle, NSError **error) {
         }
     }
     NSString *expected = info[@"LCRecoveryBootstrapSHA256"];
-    if (![expected isKindOfClass:NSString.class] || expected.length != 64 || [info[@"LCRecoveryFormatVersion"] intValue] != 2) {
+    if (![expected isKindOfClass:NSString.class] || expected.length != 64 || [info[@"LCRecoveryFormatVersion"] intValue] != 2
+        || !LCRecoveryValidRevision(info[@"LCRecoveryPackageRevision"])) {
         if (error && !*error) *error = LCRecoveryError(@"本地安装器校验失败。");
         return nil;
     }
@@ -144,7 +161,9 @@ static BOOL LCRecoveryCachePackage(NSURL *zip, NSURL *bundle, NSURL *root, NSErr
     NSDictionary *receipt = copied ? LCRecoveryUnpackPackage(snapshot, unpacked, error) : nil;
     NSDictionary *info = bundle ? LCRecoveryBundleInfo(bundle, error) : nil;
     BOOL matches = receipt && (!bundle || (info
-        && [receipt[@"build"] isEqual:info[@"CFBundleVersion"]] && [receipt[@"bootstrapSHA256"] isEqual:info[@"LCRecoveryBootstrapSHA256"]]));
+        && [receipt[@"build"] isEqual:info[@"CFBundleVersion"]]
+        && [receipt[@"packageRevision"] isEqual:info[@"LCRecoveryPackageRevision"]]
+        && [receipt[@"bootstrapSHA256"] isEqual:info[@"LCRecoveryBootstrapSHA256"]]));
     NSMutableDictionary *record = matches ? [receipt mutableCopy] : nil;
     NSString *hash = matches ? LCRecoveryHash(snapshot, error) : nil;
     if (hash) record[@"zipSHA256"] = hash;
@@ -163,8 +182,13 @@ static BOOL LCRecoveryEnsureCache(NSURL *root, NSError **error) {
     NSString *hash = receipt[@"zipSHA256"];
     NSString *build = receipt[@"build"];
     NSString *installed = [LCSharedUtils.hostAppBundle objectForInfoDictionaryKey:@"CFBundleVersion"];
-    BOOL current = LCRecoveryValidBuild(build) && [build compare:installed options:NSNumericSearch] != NSOrderedAscending;
-    if (current && [receipt[@"format"] intValue] == 2 && hash.length == 64
+    NSString *revision = receipt[@"packageRevision"];
+    NSString *installedRevision = [LCSharedUtils.hostAppBundle objectForInfoDictionaryKey:@"LCRecoveryPackageRevision"];
+    BOOL identified = LCRecoveryValidRevision(revision) && LCRecoveryValidRevision(installedRevision);
+    NSComparisonResult order = LCRecoveryValidBuild(build) && LCRecoveryValidBuild(installed)
+        ? [build compare:installed options:NSNumericSearch] : NSOrderedAscending;
+    BOOL current = identified && (order == NSOrderedDescending || (order == NSOrderedSame && [revision isEqualToString:installedRevision]));
+    if (current && [receipt[@"format"] intValue] == 2 && [hash isKindOfClass:NSString.class] && hash.length == 64
         && [hash isEqualToString:LCRecoveryHash([cache URLByAppendingPathComponent:LCRecoveryZIP], nil)]) return YES;
     NSURL *directory = LCRecoveryResolveDirectory(nil);
     BOOL scoped = [directory startAccessingSecurityScopedResource];
@@ -235,11 +259,12 @@ static BOOL LCRecoveryPublish(NSURL *stage, NSURL *directory, NSError **error) {
     return success;
 }
 
-static BOOL LCRecoveryValidateAutomaticCache(NSURL *root, NSString *expectedBuild, NSError **error) {
+static BOOL LCRecoveryValidateAutomaticCache(NSURL *root, NSString *expectedBuild, NSString *expectedRevision, NSError **error) {
     NSURL *cache = [root URLByAppendingPathComponent:@"cache" isDirectory:YES];
     NSDictionary *receipt = LCRecoveryReadJSON([cache URLByAppendingPathComponent:@"receipt.json"]);
     id cachedBuild = receipt[@"build"];
-    if (!LCRecoveryValidBuild(expectedBuild) || ![cachedBuild isKindOfClass:NSString.class] || ![cachedBuild isEqualToString:expectedBuild]) {
+    if (!LCRecoveryValidBuild(expectedBuild) || ![cachedBuild isKindOfClass:NSString.class] || ![cachedBuild isEqualToString:expectedBuild]
+        || !LCRecoveryValidRevision(expectedRevision) || ![receipt[@"packageRevision"] isEqual:expectedRevision]) {
         if (error) *error = LCRecoveryError(@"本次更新的备份缓存已变化，自动保存未完成，原恢复包未被替换。");
         return NO;
     }
@@ -252,8 +277,8 @@ static BOOL LCRecoveryValidateAutomaticCache(NSURL *root, NSString *expectedBuil
     return YES;
 }
 
-static BOOL LCRecoverySave(NSURL *root, NSString *expectedBuild, NSError **error) {
-    BOOL valid = expectedBuild ? LCRecoveryValidateAutomaticCache(root, expectedBuild, error) : LCRecoveryEnsureCache(root, error);
+static BOOL LCRecoverySave(NSURL *root, NSString *expectedBuild, NSString *expectedRevision, NSError **error) {
+    BOOL valid = expectedBuild ? LCRecoveryValidateAutomaticCache(root, expectedBuild, expectedRevision, error) : LCRecoveryEnsureCache(root, error);
     if (!valid) return NO;
     NSURL *directory = LCRecoveryResolveDirectory(error);
     if (!directory) return NO;
@@ -297,8 +322,17 @@ static BOOL LCRecoveryPerform(BOOL (^operation)(NSURL *, NSError **), NSError **
 @implementation LCRecoveryBackup
 
 + (NSURL *)preparePackage:(NSURL *)zip destination:(NSURL *)destination error:(NSError **)error {
-    if (!LCRecoveryUnpackPackage(zip, destination, error)) return nil;
-    return [destination URLByAppendingPathComponent:LCRecoveryIPA];
+    LCRecoveryBeginActivity();
+    @try {
+        if (!LCRecoveryUnpackPackage(zip, destination, error)) return nil;
+        return [destination URLByAppendingPathComponent:LCRecoveryIPA];
+    } @finally { LCRecoveryEndActivity(); }
+}
+
++ (NSString *)switchBlockReason {
+    @synchronized (self) {
+        return LCRecoveryActivities > 0 ? @"正在保存或准备本地恢复备份，请完成后再切换应用。" : nil;
+    }
 }
 
 + (NSDictionary<NSString *, id> *)status {
@@ -306,7 +340,7 @@ static BOOL LCRecoveryPerform(BOOL (^operation)(NSURL *, NSError **), NSError **
     NSMutableDictionary *status = [[defaults dictionaryForKey:LCRecoveryStatusKey] mutableCopy] ?: [NSMutableDictionary new];
     status[@"configured"] = @([defaults dataForKey:LCRecoveryBookmarkKey] != nil);
     status[@"automatic"] = @([defaults boolForKey:LCRecoveryAutomaticKey]);
-    @synchronized (self) { status[@"busy"] = @(LCRecoveryBusy); }
+    @synchronized (self) { status[@"busy"] = @(LCRecoveryActivities > 0); }
     for (NSString *key in @[@"directoryName", @"cacheBuild", @"exportBuild", @"lastSaved", @"error"]) if (!status[key]) status[key] = @"";
     return status;
 }
@@ -314,6 +348,7 @@ static BOOL LCRecoveryPerform(BOOL (^operation)(NSURL *, NSError **), NSError **
 + (BOOL)configureDirectory:(NSURL *)directory error:(NSError **)error {
     __block NSError *failure = nil;
     __block BOOL success = NO;
+    LCRecoveryBeginActivity();
     dispatch_sync(LCRecoveryQueue(), ^{
         BOOL scoped = [directory startAccessingSecurityScopedResource];
         NSURL *target = [directory.lastPathComponent isEqualToString:@"livecontainer"] ? directory
@@ -337,6 +372,7 @@ static BOOL LCRecoveryPerform(BOOL (^operation)(NSURL *, NSError **), NSError **
     });
     if (failure) LCRecoveryRecord(@{@"error": failure.localizedDescription});
     if (error) *error = failure;
+    LCRecoveryEndActivity();
     return success;
 }
 
@@ -347,40 +383,39 @@ static BOOL LCRecoveryPerform(BOOL (^operation)(NSURL *, NSError **), NSError **
 + (BOOL)capturePackage:(NSURL *)zip bundleURL:(NSURL *)bundleURL error:(NSError **)error {
     __block BOOL success = NO;
     __block NSError *failure = nil;
+    LCRecoveryBeginActivity();
     dispatch_sync(LCRecoveryQueue(), ^{
-        @synchronized (self) { LCRecoveryBusy = YES; }
         success = LCRecoveryPerform(^BOOL(NSURL *root, NSError **operationError) {
             return LCRecoveryCachePackage(zip, bundleURL, root, operationError);
         }, &failure);
-        @synchronized (self) { LCRecoveryBusy = NO; }
     });
     if (error) *error = failure;
+    LCRecoveryEndActivity();
     return success;
 }
 
 + (void)saveWithCompletion:(void (^)(NSError *))completion {
+    LCRecoveryBeginActivity();
     dispatch_async(LCRecoveryQueue(), ^{
-        @synchronized (self) { LCRecoveryBusy = YES; }
         NSError *failure;
-        LCRecoveryPerform(^BOOL(NSURL *root, NSError **error) { return LCRecoverySave(root, nil, error); }, &failure);
-        @synchronized (self) { LCRecoveryBusy = NO; }
-        dispatch_async(dispatch_get_main_queue(), ^{ completion(failure); });
+        LCRecoveryPerform(^BOOL(NSURL *root, NSError **error) { return LCRecoverySave(root, nil, nil, error); }, &failure);
+        dispatch_async(dispatch_get_main_queue(), ^{ LCRecoveryEndActivity(); completion(failure); });
     });
 }
 
-+ (void)saveAutomaticallyForBuild:(NSString *)build completion:(void (^)(NSError *))completion {
++ (void)saveAutomaticallyForBuild:(NSString *)build packageRevision:(NSString *)packageRevision completion:(void (^)(NSError *))completion {
     NSUserDefaults *defaults = LCRecoveryDefaults();
     if (![defaults boolForKey:LCRecoveryAutomaticKey] || ![defaults dataForKey:LCRecoveryBookmarkKey]) {
         dispatch_async(dispatch_get_main_queue(), ^{ completion(nil); });
         return;
     }
     NSString *expectedBuild = [build isKindOfClass:NSString.class] ? [build copy] : @"";
+    NSString *expectedRevision = [packageRevision isKindOfClass:NSString.class] ? [packageRevision copy] : @"";
+    LCRecoveryBeginActivity();
     dispatch_async(LCRecoveryQueue(), ^{
-        @synchronized (self) { LCRecoveryBusy = YES; }
         NSError *failure;
-        LCRecoveryPerform(^BOOL(NSURL *root, NSError **error) { return LCRecoverySave(root, expectedBuild, error); }, &failure);
-        @synchronized (self) { LCRecoveryBusy = NO; }
-        dispatch_async(dispatch_get_main_queue(), ^{ completion(failure); });
+        LCRecoveryPerform(^BOOL(NSURL *root, NSError **error) { return LCRecoverySave(root, expectedBuild, expectedRevision, error); }, &failure);
+        dispatch_async(dispatch_get_main_queue(), ^{ LCRecoveryEndActivity(); completion(failure); });
     });
 }
 @end

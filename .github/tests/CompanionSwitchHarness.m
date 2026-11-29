@@ -7,6 +7,7 @@ static NSString *currentBuiltIn;
 static NSString *guestIdentifier;
 static NSString *activityReason;
 static NSString *refreshReason;
+static NSString *backupReason;
 static BOOL liveProcess;
 static BOOL showingSheet;
 static BOOL bridgeReady = YES;
@@ -77,6 +78,13 @@ static NSDictionary *LCCompanionPendingLink;
 + (NSString *)companionSwitchBlockReason { return refreshReason; }
 @end
 
+@interface LCRecoveryBackup : NSObject
++ (NSString *)switchBlockReason;
+@end
+@implementation LCRecoveryBackup
++ (NSString *)switchBlockReason { return backupReason; }
+@end
+
 static BOOL LCCompanionHasPresentedSheet(void) { return showingSheet; }
 static void LCShowCompanionMessage(NSString *message) { lastMessage = message; }
 
@@ -112,6 +120,7 @@ static void reset(void) {
     bridgeReady = YES;
     activityReason = nil;
     refreshReason = nil;
+    backupReason = nil;
     restartCount = 0;
     lastMessage = nil;
     LCCompanionSwitchPending = NO;
@@ -163,6 +172,11 @@ int main(void) {
         activityReason = nil;
         refreshReason = @"background refresh";
         check(![LCCompanionBridge openApp:@"ui" URL:nil], @"background SideStore refresh protected");
+        reset();
+        backupReason = @"saving recovery ZIP";
+        check(![LCCompanionBridge openApp:@"builtinSideInstaller" URL:nil] && restartCount == 0, @"backup cannot be interrupted by switching");
+        backupReason = nil;
+        check([LCCompanionBridge openApp:@"builtinSideInstaller" URL:nil] && restartCount == 1, @"switching resumes after backup completes");
         reset();
         bridgeReady = NO;
         check(![LCCompanionBridge openApp:@"ui" URL:nil], @"missing activity bridge fails closed");

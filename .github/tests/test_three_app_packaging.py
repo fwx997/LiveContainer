@@ -27,6 +27,7 @@ class ThreeAppPackagingTests(unittest.TestCase):
         self.host_info = {
             "CFBundleIdentifier": "com.kdt.livecontainer", "CFBundleExecutable": "LiveContainer",
             "CFBundleShortVersionString": "3.8.14", "CFBundleVersion": "20261123.50",
+            "LCRecoveryPackageRevision": "fixture-package-1",
             "MinimumOSVersion": "15.0",
             "CFBundleURLTypes": [{"CFBundleURLSchemes": ["livecontainer", "sidestore"]}],
             "UIBackgroundModes": ["audio", "processing"],

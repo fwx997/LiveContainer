@@ -938,17 +938,15 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         
         do {
             let fileManager = FileManager.default
-            let destinationURL = fileManager.temporaryDirectory.appendingPathComponent(installUrl.lastPathComponent)
-            if fileManager.fileExists(atPath: destinationURL.path) {
-                try fileManager.removeItem(at: destinationURL)
-            }
+            let directory = fileManager.temporaryDirectory.appendingPathComponent("lc-ipa-download-" + UUID().uuidString, isDirectory: true)
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? fileManager.removeItem(at: directory) }
+            let destinationURL = directory.appendingPathComponent(installUrl.lastPathComponent.isEmpty ? "download.ipa" : installUrl.lastPathComponent)
             
             try await downloadHelper.download(url: installUrl, to: destinationURL)
-            if downloadHelper.cancelled {
-                return
-            }
             try await installIpaFile(destinationURL)
-            try fileManager.removeItem(at: destinationURL)
+        } catch is CancellationError {
+            return
         } catch {
             errorInfo = error.localizedDescription
             errorShow = true

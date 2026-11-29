@@ -28,12 +28,13 @@
 // Recovery files live in the host's shared container, including during self update.
 @interface LCRecoveryBackup : NSObject
 + (NSDictionary<NSString *, id> * _Nonnull)status NS_SWIFT_NAME(status());
++ (NSString * _Nullable)switchBlockReason;
 + (BOOL)configureDirectory:(NSURL * _Nonnull)directory error:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(configureDirectory(_:));
 + (void)setAutomatic:(BOOL)enabled NS_SWIFT_NAME(setAutomatic(_:));
 + (NSURL * _Nullable)preparePackage:(NSURL * _Nonnull)zip destination:(NSURL * _Nonnull)destination error:(NSError * _Nullable * _Nullable)error;
 + (BOOL)capturePackage:(NSURL * _Nonnull)zip bundleURL:(NSURL * _Nonnull)bundleURL error:(NSError * _Nullable * _Nullable)error;
 + (void)saveWithCompletion:(void (^ _Nonnull)(NSError * _Nullable error))completion NS_SWIFT_NAME(saveWithCompletion(_:));
-+ (void)saveAutomaticallyForBuild:(NSString * _Nonnull)build completion:(void (^ _Nonnull)(NSError * _Nullable error))completion NS_SWIFT_NAME(saveAutomatically(forBuild:completion:));
++ (void)saveAutomaticallyForBuild:(NSString * _Nonnull)build packageRevision:(NSString * _Nonnull)packageRevision completion:(void (^ _Nonnull)(NSError * _Nullable error))completion NS_SWIFT_NAME(saveAutomatically(forBuild:packageRevision:completion:));
 @end
 
 // Main-thread bridge shared by the three separately loaded applications.

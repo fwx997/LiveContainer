@@ -90,11 +90,12 @@ static NSDictionary *LCRecoveryUnpackPackage(NSURL *zip, NSURL *directory, NSErr
     NSString *ipaHash = LCRecoveryHash(ipa, error);
     NSString *coreHash = LCRecoveryHash([directory URLByAppendingPathComponent:@"siboot-aarch64"], error);
     if (!LCRecoveryValidBuild(info[@"CFBundleVersion"]) || [info[@"LCRecoveryFormatVersion"] intValue] != 2
+        || !LCRecoveryValidRevision(info[@"LCRecoveryPackageRevision"])
         || !ipaHash || !coreHash || ![coreHash isEqualToString:info[@"LCRecoveryBootstrapSHA256"]]) {
         if (error) *error = LCRecoveryError(@"恢复工具与 IPA 版本不匹配，原备份未被替换。");
         return nil;
     }
-    NSDictionary *receipt = @{@"build": info[@"CFBundleVersion"], @"ipaSHA256": ipaHash,
+    NSDictionary *receipt = @{@"build": info[@"CFBundleVersion"], @"packageRevision": info[@"LCRecoveryPackageRevision"], @"ipaSHA256": ipaHash,
                               @"bootstrapSHA256": coreHash, @"format": @2, @"kind": @"complete-zip"};
     NSString *template = [NSString stringWithContentsOfURL:[metadata URLByAppendingPathComponent:@"install.sh"] encoding:NSUTF8StringEncoding error:error];
     NSString *installer = [NSString stringWithContentsOfURL:[directory URLByAppendingPathComponent:@"install.sh"] encoding:NSUTF8StringEncoding error:error];

@@ -70,10 +70,11 @@ struct LCRecoveryBackupView: View {
             Section {
                 Button { selectingDirectory = true } label: {
                     HStack {
-                        Text("保存位置")
+                        Text("保存位置").foregroundStyle(.primary)
                         Spacer()
                         Text(model.directory).foregroundStyle(.secondary).lineLimit(1)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
                     }
                 }
                 Toggle("更新后自动保存", isOn: Binding(get: { model.automatic }, set: model.changeAutomatic))

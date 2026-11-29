@@ -209,6 +209,10 @@ def verify_recovery(archive, root, info):
     digest = info.get("LCRecoveryBootstrapSHA256", "")
     if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
         raise ValueError("The external offline recovery installer has no valid pinned hash")
+    revision = info.get("LCRecoveryPackageRevision", "")
+    allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
+    if not isinstance(revision, str) or not 1 <= len(revision) <= 160 or not revision[0].isalnum() or any(char not in allowed for char in revision):
+        raise ValueError("The recovery package has no valid revision identity")
     installer = read_required(archive, recovery + "install.sh")
     entry = read_required(archive, recovery + "install-local.sh")
     if any(token not in installer for token in (b"__BUILD__", b"__IPA_SHA256__", b"__CORE_SHA256__")):

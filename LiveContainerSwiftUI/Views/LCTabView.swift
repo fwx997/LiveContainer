@@ -91,6 +91,26 @@ struct LCInstallAndCompanionControl: UIViewRepresentable {
     }
 }
 
+struct LCAddAndCompanionControl: UIViewRepresentable {
+    var label: String
+    var action: () -> Void
+
+    func makeUIView(context: Context) -> LCInstallAndCompanionView {
+        LCInstallAndCompanionView()
+    }
+
+    func updateUIView(_ view: LCInstallAndCompanionView, context: Context) {
+        let identifier = UIAction.Identifier("lc.sources.add")
+        view.installButton.menu = nil
+        view.installButton.showsMenuAsPrimaryAction = false
+        view.installButton.accessibilityIdentifier = identifier.rawValue
+        view.installButton.accessibilityLabel = label
+        view.installButton.removeAction(identifiedBy: identifier, for: .primaryActionTriggered)
+        view.installButton.addAction(UIAction(identifier: identifier) { _ in action() }, for: .primaryActionTriggered)
+        view.switchButton.setImage(LCCompanionBridge.currentNavigationIcon(), for: .normal)
+    }
+}
+
 struct LCCompanionToolbarItem: ToolbarContent {
     var showHelp: (() -> Void)? = nil
 
