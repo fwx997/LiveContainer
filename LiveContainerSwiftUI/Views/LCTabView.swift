@@ -32,7 +32,7 @@ struct LCCompanionToolbarControl: View {
 
 final class LCInstallAndCompanionView: UIStackView {
     let installButton = UIButton(type: .system)
-    let switchButton = LCCompanionBridge.makeNavigationButton()
+    let switchButton: UIButton = LCCompanionBridge.makeNavigationButton()
     let progress = UIActivityIndicatorView(style: .medium)
 
     init() {
