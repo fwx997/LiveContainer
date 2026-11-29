@@ -186,9 +186,9 @@ struct LCCombinedVPNView: View {
     private func destinationRow(_ value: String, title: String, detail: String? = nil) -> some View {
         Button { model.set("destination", value) } label: {
             HStack {
-                Text(title).foregroundStyle(.primary)
+                Text(title).foregroundStyle(Color.primary)
                 Spacer()
-                if let detail { Text(detail).foregroundStyle(.secondary) }
+                if let detail { Text(detail).foregroundStyle(Color.secondary) }
                 if model.text("destination") == value { Image(systemName: "checkmark") }
             }
         }
