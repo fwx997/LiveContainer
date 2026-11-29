@@ -11,6 +11,7 @@ private struct SourceModel {
 private struct LiveSourcesPreview: View {
     let viewModel = SourceModel()
     @State private var isManagingSources = false
+    // INSERT_SOURCES_HELPERS
     var body: some View {
         NavigationView {
             ScrollView { Text("来源预览").foregroundStyle(.secondary).padding(.top, 36) }
@@ -73,6 +74,8 @@ final class PreviewDelegate: UIResponder, UIApplicationDelegate, UIWindowSceneDe
             window.rootViewController = UIHostingController(rootView: LiveSourcesPreview())
         } else if args.contains("lc-apps") {
             window.rootViewController = UIHostingController(rootView: LiveAppsPreview())
+        } else if args.contains("download") {
+            window.rootViewController = UIHostingController(rootView: DownloadAlert(helper: DownloadHelper.preview()))
         } else {
             window.rootViewController = storeNavigation(args)
         }
@@ -153,7 +156,7 @@ final class PreviewDelegate: UIResponder, UIApplicationDelegate, UIWindowSceneDe
         let switchers = all.filter { $0.accessibilityIdentifier == "lc.companion.switch" }
         let stable = markerBefore == nil || actions.item.customView.map(ObjectIdentifier.init) == markerBefore
         precondition(stable, "Starting an activity must preserve the combined control")
-        precondition(switchers.count == 1, "Expected exactly one switcher")
+        precondition(switchers.count == (ProcessInfo.processInfo.arguments.contains("download") ? 0 : 1), "Expected exactly one switcher outside the download preview")
         let data: [String: Any] = ["frames": frames, "labels": visible.compactMap { ($0 as? UILabel)?.text },
             "switcherCount": switchers.count, "currentApp": LCCompanionBridge.currentAppIdentifier(),
             "originalActionCount": actions.count, "busyGroupPreserved": stable,

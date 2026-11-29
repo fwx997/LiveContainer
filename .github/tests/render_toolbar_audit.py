@@ -36,12 +36,35 @@ def live_source():
     result = Path(__file__).with_name('ThreeAppToolbarPreview.swift').read_text(encoding='utf-8')
     result = result.replace('// INSERT_LIVE_CONTROLS', tabs[tabs.index('private struct LCCompanionMenuButton:'):tabs.index('struct LCTabView:')])
     result = result.replace('// INSERT_SOURCES_TOOLBAR', production_method(sources, '.toolbar {')).replace('.loc', '')
+    helpers = '@ViewBuilder\n' + production_method(sources, 'private var sourcesAddControls:') + '\n' + production_method(sources, 'private var sourcesRefreshControl:')
+    result = result.replace('// INSERT_SOURCES_HELPERS', helpers).replace('.loc', '')
     strings = json.loads((ROOT / 'Resources/Localizable.xcstrings').read_text(encoding='utf-8'))['strings']
     keys = ['lc.appList.installation', 'lc.appList.installFromIpa', 'lc.appList.installFromUrl', 'lc.sources.addSource', 'lc.sources.refreshAll']
     for key in keys:
         value = strings[key]['localizations']['zh-Hans']['stringUnit']['value']
         result = result.replace('"' + key + '"', json.dumps(value, ensure_ascii=False))
     return result
+
+
+def download_source():
+    source = (ROOT / 'LiveContainerSwiftUI/Views/AppList/LCDownloadView.swift').read_text(encoding='utf-8')
+    source += '''
+extension String { var loc: String { NSLocalizedString(self, comment: "") } }
+extension DownloadHelper {
+    static func preview() -> DownloadHelper {
+        let result = DownloadHelper()
+        let args = ProcessInfo.processInfo.arguments
+        let now = ProcessInfo.processInfo.systemUptime
+        var transfer = LCDownloadTransfer(now: now - 2)
+        transfer.record(received: 12_345_678, expected: args.contains("unknown") ? -1 : 54_000_000, now: now - 1)
+        if args.contains("waiting") { transfer.record(received: 12_345_678, expected: -1, now: now - 4) }
+        result.apply(transfer)
+        result.isDownloading = true
+        return result
+    }
+}
+'''
+    return source
 
 
 def build_app(output, store, installer):
@@ -64,9 +87,12 @@ def build_app(output, store, installer):
     header.write_text('#import <UIKit/UIKit.h>\nNS_ASSUME_NONNULL_BEGIN\n' + DECLARATION + '\nNS_ASSUME_NONNULL_END\n')
     swift = output / 'main.swift'
     swift.write_text(live_source(), encoding='utf-8')
+    download = output / 'DownloadView.swift'
+    download.write_text(download_source(), encoding='utf-8')
     folder = Path(__file__).parent
     command('xcrun', 'swiftc', '-sdk', sdk, '-target', target, '-import-objc-header', str(header),
             str(swift), str(folder / 'SSCompanionToolbar.swift'), str(folder / 'ActivityIndicating.swift'),
+            str(download), str(ROOT / 'LiveContainerSwiftUI/Utilities/LCDownloadTransfer.swift'),
             str(obj), '-o', str(app / 'Preview'), timeout=180)
     info = {'CFBundleIdentifier': BUNDLE_ID, 'CFBundleExecutable': 'Preview', 'CFBundleName': 'Toolbar audit',
             'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1', 'CFBundleShortVersionString': '1.0',
@@ -75,6 +101,12 @@ def build_app(output, store, installer):
                 'UISceneConfigurations': {'UIWindowSceneSessionRoleApplication': [
                     {'UISceneConfigurationName': 'Preview', 'UISceneDelegateClassName': 'PreviewDelegate'}]}}}
     (app / 'Info.plist').write_bytes(plistlib.dumps(info))
+    strings = json.loads((ROOT / 'Resources/Localizable.xcstrings').read_text(encoding='utf-8'))['strings']
+    localized = {key: value['localizations']['zh-Hans']['stringUnit']['value'] for key, value in strings.items()
+                 if key.startswith('lc.download.') or key == 'lc.common.cancel'}
+    language = app / 'zh-Hans.lproj'
+    language.mkdir(exist_ok=True)
+    (language / 'Localizable.strings').write_bytes(plistlib.dumps(localized))
     shutil.copy2(ROOT / 'Resources/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png', app / 'ui.png')
     extract_icon(store, app / 'builtinSideStore.png')
     extract_icon(installer, app / 'builtinSideInstaller.png')
@@ -85,7 +117,7 @@ def build_app(output, store, installer):
 def capture(device, mode, style, state, output):
     name = f'{mode}-{style}-{state}'
     launched = command('xcrun', 'simctl', 'launch', '--terminate-running-process', device, BUNDLE_ID,
-            mode, style, *state.split('-'), timeout=180)
+            mode, style, *state.split('-'), '-AppleLanguages', '(zh-Hans)', timeout=180)
     with (output / 'launches.txt').open('a') as log:
         log.write(f'{datetime.now(timezone.utc).isoformat()} {name} {launched}\n')
     container = Path(command('xcrun', 'simctl', 'get_app_container', device, BUNDLE_ID, 'data'))
@@ -101,7 +133,7 @@ def capture(device, mode, style, state, output):
     ready.unlink()
     if state == 'opened':
         assert {'LiveContainer', 'SideStore', 'SideInstaller'}.issubset(data['labels']), data
-    assert data['switcherCount'] == 1 and data['busyGroupPreserved']
+    assert data['switcherCount'] == (0 if mode == 'download' else 1) and data['busyGroupPreserved']
     if state == 'action':
         assert data['originalActionCount'] == 1
     print('Rendered', name, flush=True)
@@ -124,7 +156,9 @@ def main():
                 'stop_method': 'simctl terminate/uninstall app; shutdown task-booted simulator'}
     (output / 'resources.json').write_text(json.dumps(resource, indent=2))
     try:
-        subprocess.run(['open', '-a', 'Simulator', '--args', '-CurrentDeviceUDID', device], check=True, timeout=30)
+        developer = Path(command('xcode-select', '-p'))
+        simulator = developer / 'Applications/Simulator.app'
+        subprocess.run(['open', '-a', str(simulator), '--args', '-CurrentDeviceUDID', device], check=False, timeout=30)
         if selected['state'] != 'Booted':
             command('xcrun', 'simctl', 'boot', device)
         command('xcrun', 'simctl', 'bootstatus', device, '-b', timeout=600)
@@ -136,7 +170,7 @@ def main():
                  ('lc-apps', 'light', 'closed'), ('lc-sources', 'light', 'closed'),
                  ('lc-sources', 'dark', 'opened'), ('lc-sources', 'light', 'busy'),
                  ('ss-single', 'light', 'single'), ('si', 'light', 'single'),
-                 ('si', 'light', 'details')]
+                 ('si', 'light', 'details'), ('download', 'light', 'known'), ('download', 'dark', 'unknown')]
         for mode, style, state in cases:
             capture(device, mode, style, state, output)
         resource['status'] = 'passed'
