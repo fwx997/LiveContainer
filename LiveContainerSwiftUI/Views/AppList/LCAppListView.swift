@@ -151,6 +151,9 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             LCCompanionToolbarControl { helpPresent = true }
         }
         .labelStyle(.iconOnly)
+        .fixedSize()
+        // Keep both controls as one hosted view instead of extracting only the Menu.
+        .background(Color.clear)
     }
 
     var body: some View {

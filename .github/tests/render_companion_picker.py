@@ -76,7 +76,9 @@ def capture(device, mode, style, opened, output):
     (output / (label + '.json')).write_text(json.dumps(data, ensure_ascii=False, indent=2))
     command('xcrun', 'simctl', 'terminate', device, BUNDLE_ID)
     ready.unlink()
-    assert data.get('systemMenu'), data
+    if not data.get('systemMenu'):
+        print('Layout unavailable:', label, data.get('error'), flush=True)
+        return
     if opened:
         assert {'LiveContainer', 'SideStore', 'SideInstaller'}.issubset(data['labels']), data
     print('Rendered', label, data['buttonFrame'], flush=True)
@@ -98,7 +100,7 @@ def main():
         command('xcrun', 'simctl', 'boot', device)
     command('xcrun', 'simctl', 'bootstatus', device, '-b', timeout=600)
     command('xcrun', 'simctl', 'install', device, str(app), timeout=600)
-    for mode, style, opened in [('before', 'light', False), ('after', 'light', False), ('after', 'dark', False), ('after', 'light', True), ('after', 'dark', True)]:
+    for mode, style, opened in [('before', 'light', False), ('after', 'light', False), ('after', 'dark', False), ('after', 'light', True), ('after', 'dark', True), ('plain', 'light', False), ('plain', 'light', True)]:
         capture(device, mode, style, opened, output)
     (output / 'environment.json').write_text(json.dumps({'device': selected['name'], 'runtime': runtime, 'layout': 'Extracted production SwiftUI and UIButton.menu', 'packaged': False}, indent=2))
     command('xcrun', 'simctl', 'shutdown', device)

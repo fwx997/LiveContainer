@@ -26,7 +26,13 @@ private struct ToolbarWidthPreview: View {
                 if mode == "before" {
                     // INSERT_ORIGINAL_TOOLBAR
                 } else {
-                    ToolbarItem(placement: .topBarLeading) { appListLeadingControls }
+                    ToolbarItem(placement: .topBarLeading) {
+                        if ProcessInfo.processInfo.arguments.contains("plain") {
+                            appListLeadingControls.buttonStyle(.plain)
+                        } else {
+                            appListLeadingControls
+                        }
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("打开链接", systemImage: "link") {}
