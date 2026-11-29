@@ -1,22 +1,29 @@
 # 汉化分支维护说明
 
-更新于 2026-11-21。本页记录 `fwx997/LiveContainer` 当前分支的源码结构和恢复要点；双仓库工作区的完整运维流程以工作区根目录 `AI_MANUAL.md` 为准。
+更新于 2026-11-29。本页记录 `fwx997/LiveContainer` 当前分支的源码结构和恢复要点；三合一工作区的完整运维流程以工作区根目录 `AI_MANUAL.md` 为准。
 
 ## 源码与安装包状态
 
 | 项目 | 当前记录 |
 |---|---|
-| LiveContainer 编译提交 | `c72c6096900b3b16bf2d00bc5710e16dc80b7a41`，分支 `codex/upstream-package-20261121` |
+| LiveContainer 编译提交 | `2a5138b99f38638f904424eb8120e7b6a3e33e73`，分支 `codex/upstream-package-20261121` |
 | 上游基线 | `b0f53e8934df325970e9b6ff52932a43b585c424`，3.8.14；以已交付 `.34` 的 `44a7149` 为基础合并 10 个提交 |
-| 配套 SideStore | `07059e876671dd6be8169d261bc8311538c66abc`，分支 `codex/upstream-build-20261121`；应用逻辑与 `.34` 相同，仅调整组合构建依赖准备 |
-| 组合构建 | [44894319088](https://github.com/fwx997/SideStore/actions/runs/44894319088)，LC 3.8.14 + SS `0.7.0-20261121.36+07059e87` |
-| 构建与验包 | macOS 的 24 项 LC、8 项 SS、6 项打包回归通过；完整编译与本地 IPA 校验通过 |
-| 当前常用交付入口 | `LiveContainer+SideStore_zh_2026-11-21.36.ipa`；常用入口与明确版本入口哈希一致 |
-| 发布与设备验证 | 未发布 Release；保留 `.34`；新包真机升级、PiP 与锁屏自动续签仍待验收 |
+| 配套 SideStore | 编译提交 `bc3581f637954b4db99627239ba65fc6262e9662`，分支 `codex/upstream-build-20261121`；工作流工具提交 `5471722e8b39a799b654b20fcbfb983ee1a100b3` |
+| 配套 SideInstaller | `5e731457714d03d33c861d96c9e3493b8ddf3348`，分支 `codex/certificate-reuse-20261122` |
+| 组合构建 | [46227538043](https://github.com/fwx997/SideStore/actions/runs/46227538043)，LC 3.8.14，构建 `20261129.97.1`，包身份 `github-46227538043-1` |
+| 构建与验包 | SS 原生 71 项、SI 模拟器 113 项、Rust 347 项通过；LC 回调、备份、下载及共用设置检查通过；iPhone／iPad 原生布局与浅深色已复核 |
+| 当前常用交付入口 | `LiveContainer+SideStore+SideInstaller_zh.ipa`、`LiveContainer-triple-local.zip`、`install-local.sh`，文件名固定 |
+| 发布与设备验证 | 本地、腾讯云及海外同步；未更新公开 GitHub Release；设备安装、续签及 VPN 跳转待真机验收 |
 
 整理文档或忽略规则产生的提交不改变安装包内的编译提交。恢复时分别核对源码 HEAD、实际 IPA 元数据和交付收据。
 
-当前合并包为 36,001,344 字节，SHA-256 `ed7809a1aec18e1bbd9031d26a8677c1e0d400f62f41a53dac79351bc7d390ed`。工作区 `artifacts/upstream-verification-2026-11-21.json` 保存验包收据，`tools/reports/upstream-refresh-2026-11-21.md` 记录认证排查与交付边界。源码 ZIP 按实际编译提交归档，后续文档提交不改变包内版本。
+当前 IPA 为 48,758,193 字节，SHA-256 `7d27fdcf84a15d3f722b5167c8b336775a0524d661ab88672da20f9b8fc03ec8`；完整 ZIP 为 54,594,578 字节，SHA-256 `2e6f3cd9f44317c9196ed85b3040b0c0c716787319ab50cb38b303299caab7aa`。工作区 `artifacts/three-app-latest.json` 保存当前交付记录。相同构建号的旧测试包需手动覆盖一次。
+
+Live 设置的“三合一维护”统一更新、本地恢复备份和三个内置应用共用的 VPN 设置，使用新版配置默认值，不迁移旧配置。加号与应用切换按钮使用约 96pt 的原生组合，来源页左侧添加、右侧刷新；保留标准系统菜单、三个图标和当前项勾选。下载使用单层系统弹层。
+
+更新直接下载完整 ZIP，安装时提取 IPA，siboot 二进制独立保存在 ZIP 内。自动和手动备份只更新同名 ZIP，已有入口脚本复用；Open Minis 明确挂载 `/var/minis/mounts/livecontainer`。服务器通过 SSH 本地哈希验收，不重复公网下载大包。
+
+2026-11-29 核对官方分支与 Release：LiveContainer `main` 的 `f7965ef`、SideStore `develop` 的 `4f3d18d` 已包含，SideSign、minimuxer、AnisetteKit 的锁定提交均与官方分支一致。SideInstaller 尚有 [48b450e](https://github.com/FrizzleM/SideInstaller/commit/48b450e45b9e058f56601a3c3c48d1df7ce9e401) 一项独立 DNS 描述文件更新：更换 NextDNS 地址、移除部分网络例外并调整文字与标识；未涉及应用或 bootstrap 源码，本次只记录而未合入。官方 siboot 0.22.0 的核心源码已包含，无需为本次检查重编译。
 
 ## 代码入口
 
@@ -30,6 +37,8 @@
 | `LiveContainerSwiftUI/MultitaskSupport/PiPManager.m` | 容器与视频 PiP 的生命周期、接管及清理 |
 | `LiveContainerSwiftUI/MultitaskSupport/LCMediaPiPController.h/.m` | AVPlayerLayer 视频 PiP、系统播放控制、直播续址和过期回调隔离 |
 | `LiveContainer/Info.plist` | 宿主后台 audio、媒体 ATS 例外和本地网络配置 |
+| `LiveContainer/LCCombinedSettings.m` | 三个内置应用共用的更新地址、VPN 开关与目标 |
+| `LiveContainerSwiftUI/Views/Settings/` | Live 原生设置、三合一维护及本地恢复入口 |
 | `.github/tests/` | 打包校验、方向、背景刷新、容器及视频 PiP 回归入口 |
 
 ## 合并上游时保留的约束
@@ -55,20 +64,20 @@ Windows 可执行打包和源码拼接检查；依赖 macOS Foundation、clang �
 
 真机仍需确认 HTTP/localhost 取流、暂停后返回最新直播、反复进出 PiP 与横屏恢复、首次暂停时首帧及长时间续址。
 
-## 双仓库工作区与备份
+## 三合一工作区与备份
 
-本轮合并源码位于 `LC-upstream-20261121/` 和 `SS-upstream-20261121/` 两个独立 worktree。2026-11-21 的 Git 同步已将原 `LC-src/` 的 16 项遗留修改及维护说明提交为 `a902da652108ddab34fa041375511ac9e923255e`（`codex/media-pip-20261110`），代码文件按 LF 归一化后均与 `.34` 源码归档对应文件一致；原 `SideStore-src/` 仍为 `a23d8703`。这些原目录快照不是本轮 `.36` 的编译来源。完整工作区还包含 `tools/`、`AI_MANUAL.md` 和 `build_check.bat`。以下命令在工作区根目录运行，脚本不属于单独的 LiveContainer 上游克隆：
+当前源码位于 `LC-upstream-20261121/`、`SS-upstream-20261121/` 和 `selfhost/siboot/source/SideInstaller/`。`LC-src/`、`SideStore-src/` 是保留 Git 主仓库的旧工作目录，不是当前编译来源。以下命令在完整工作区根目录运行：
 
 ```powershell
 python -X utf8 -B tools/sync_backup.py
 ```
 
-源码快照位于同级 `backup/lc+ss/`，包含两个源码树、维护工具和文档；排除 Git 历史、交付与下载包、参考克隆及 Python 缓存。已跟踪的源码资源（如 SideStore 的 `SideBackup.ipa` 占位文件）随源码保留。个人资料目录不参与同步。
+当前完整备份位于同级 `backup/lc+ss/three-app-20261129-global-audit/`，包含三款应用的实际编译源码 ZIP、后续维护提交、安装包、脚本、文档和验收记录。`source-receipt.json` 区分实际编译提交与工作区 HEAD，`backup-receipt.json` 逐文件记录大小及 SHA-256。凭据、个人资料和 Python 缓存不进入新备份。
 
-该脚本仍同步原两个源码目录。本轮新合并的实际编译源码另存 `artifacts/LiveContainer-upstream-20261121-source.zip` 与 `artifacts/SideStore-upstream-build-20261121-source.zip`，并复制到备份目录的 `upstream-20261121/`。恢复本轮代码时使用这些归档或上述 fork 分支。
+清理保留当前完整备份与上一正式版 `.97` 的 `three-app-20261129-zip-recovery/` 回退包；已被替代的旧包、重复下载和临时预览工作树可清理。小型历史记录归档保留，Git 提交历史不清理。SideSign 已有未提交改动单独保存为基础源码和补丁，不擅自推送到第三方仓库。
 
-镜像同步会移除备份中已从工作区删除的文件，整理前应按清单保留可恢复副本。完成后逐文件核对相对路径、大小和 SHA-256，保留整理与校验收据。
+先验证当前备份，再按路径、大小和哈希清单清理，最后更新备份收据。只处理本项目已确认的产物，不清理 `ios-side/` 中的个人 IPA、书源、配对文件或其他资料。
 
-本次同步校验收据为工作区 `tools/reports/backup-verification-2026-11-21.json`，覆盖原目录快照、最新编译源码归档和维护文档。原 LC 本地回归 11 项通过、23 项因缺少 macOS/Swift 跳过；本次没有重新构建或发布。2026-11-11 的历史整理清单与校验收据继续保留。重放已清理下载目录的验包步骤前，需重新下载构建附件。
+本次为 Git、备份与本地文件整理，不重新编译或重新上传安装包。服务器安装包继续使用已经验证的 `github-46227538043-1`。
 
-恢复时先在空目录克隆两个个人 fork，再覆盖快照内容并保留克隆生成的 `.git`；核对快照记录的分支、提交及子模块版本。构建凭据在本机配置，勿提交到 GitHub。安装包与源码快照分开保管，当前本地交付与公开 Release 分别核对。
+恢复时克隆三个个人 fork，按收据检出对应提交并初始化其锁定的子模块；需要本机 SideSign 改动时再应用单独备份的补丁。安装包恢复使用 `installation-kit/` 中的固定文件。构建凭据留在本机配置，勿提交到 GitHub。
