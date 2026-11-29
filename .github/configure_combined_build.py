@@ -16,6 +16,9 @@ def configure_iokit(project_root):
         raise ValueError("The selected macOS SDK does not contain IOKit.framework")
     path = project_root / "LiveContainer.xcodeproj/project.pbxproj"
     original = path.read_text(encoding="utf-8")
+    identifiers = re.findall(r"^\s*([A-Fa-f0-9]{24})\s*/\*[^\n]*?\*/\s*=\s*\{", original, re.MULTILINE)
+    if len(identifiers) != len(set(identifiers)):
+        raise ValueError("Duplicate Xcode project object identifiers can replace build inputs")
     updated, count = re.subn(
         r'(name = IOKit\.framework; path = )[^;]+(; sourceTree = )[^;]+;',
         lambda match: match[1] + '"' + framework.as_posix() + '"' + match[2] + '"<absolute>";',

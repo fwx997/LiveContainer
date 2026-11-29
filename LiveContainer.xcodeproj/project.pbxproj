@@ -28,7 +28,7 @@
 		E1292C072DCA434C0065E12D /* dyld_bypass_validation.m in Sources */ = {isa = PBXBuildFile; fileRef = 172CA8542D9D721700CF6989 /* dyld_bypass_validation.m */; };
 		E1292C082DCA434F0065E12D /* LCSharedUtils.m in Sources */ = {isa = PBXBuildFile; fileRef = 172CA8572D9D721700CF6989 /* LCSharedUtils.m */; };
 		AB2811280000000000000001 /* LCRecoveryBackup.m in Sources */ = {isa = PBXBuildFile; fileRef = AB2811280000000000000002 /* LCRecoveryBackup.m */; };
-		AB2911290000000000000001 /* LCCombinedSettings.m in Sources */ = {isa = PBXBuildFile; fileRef = AB2911290000000000000002 /* LCCombinedSettings.m */; };
+		39EECDF3A72E46C2A60DF8D1 /* LCCombinedSettings.m in Sources */ = {isa = PBXBuildFile; fileRef = AB2911290000000000000002 /* LCCombinedSettings.m */; };
 		E1292C092DCA43510065E12D /* Localization.m in Sources */ = {isa = PBXBuildFile; fileRef = 172CA8592D9D721700CF6989 /* Localization.m */; };
 		E1292C0A2DCA43540065E12D /* utils.m in Sources */ = {isa = PBXBuildFile; fileRef = 172CA85E2D9D721700CF6989 /* utils.m */; };
 		E1292C0B2DCA43560065E12D /* LCBootstrap.m in Sources */ = {isa = PBXBuildFile; fileRef = 172CA85A2D9D721700CF6989 /* LCBootstrap.m */; };
@@ -1008,7 +1008,7 @@
 				E16D95742E1CD2980068EB63 /* LCMachOUtils.m in Sources */,
 				E1292C082DCA434F0065E12D /* LCSharedUtils.m in Sources */,
 				AB2811280000000000000001 /* LCRecoveryBackup.m in Sources */,
-				AB2911290000000000000001 /* LCCombinedSettings.m in Sources */,
+				39EECDF3A72E46C2A60DF8D1 /* LCCombinedSettings.m in Sources */,
 				E1292C0B2DCA43560065E12D /* LCBootstrap.m in Sources */,
 				E1292C0A2DCA43540065E12D /* utils.m in Sources */,
 			);
