@@ -137,23 +137,19 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     @ViewBuilder
     private var appListInstallControl: some View {
         if installprogressVisible {
-            ProgressView().progressViewStyle(.circular)
+            ProgressView().progressViewStyle(.circular).padding(.horizontal, 8)
         } else {
             installMenu
         }
     }
 
     private var appListLeadingControls: some View {
-        HStack(spacing: 0) {
-            if sharedModel.multiLCStatus != 2 {
-                appListInstallControl.frame(width: 44, height: 44)
-            }
-            LCCompanionToolbarControl { helpPresent = true }
-        }
-        .labelStyle(.iconOnly)
-        .fixedSize()
-        // Keep both controls as one hosted view instead of extracting only the Menu.
-        .background(Color.clear)
+        LCInstallAndCompanionControl(isInstalling: installprogressVisible, installFromIPA: {
+            choosingIPA = true
+        }, installFromURL: {
+            Task { await startInstallFromUrl() }
+        })
+        .frame(width: 88, height: 44)
     }
 
     var body: some View {
@@ -249,8 +245,15 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             
             .navigationTitle("lc.appList.myApps".loc)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    appListLeadingControls
+                if sharedModel.multiLCStatus != 2 && LCCompanionBridge.availableApps().count > 1 {
+                    ToolbarItem(placement: .topBarLeading) {
+                        appListLeadingControls
+                    }
+                } else {
+                    ToolbarItemGroup(placement: .topBarLeading) {
+                        if sharedModel.multiLCStatus != 2 { appListInstallControl }
+                        LCCompanionToolbarControl { helpPresent = true }
+                    }
                 }
                 
                 ToolbarItem(placement: .topBarTrailing) {

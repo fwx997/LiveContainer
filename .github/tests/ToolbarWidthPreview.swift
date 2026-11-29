@@ -10,7 +10,7 @@ private struct ToolbarWidthPreview: View {
     let sharedModel = PreviewModel()
     @State private var helpPresent = false
     @State private var choosingIPA = false
-    private var installprogressVisible: Bool { false }
+    private var installprogressVisible: Bool { ProcessInfo.processInfo.arguments.contains("busy") }
     private func startInstallFromUrl() async {}
 
     // INSERT_INSTALL_MENU
@@ -27,11 +27,7 @@ private struct ToolbarWidthPreview: View {
                     // INSERT_ORIGINAL_TOOLBAR
                 } else {
                     ToolbarItem(placement: .topBarLeading) {
-                        if ProcessInfo.processInfo.arguments.contains("plain") {
-                            appListLeadingControls.buttonStyle(.plain)
-                        } else {
-                            appListLeadingControls
-                        }
+                        appListLeadingControls
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -80,6 +76,12 @@ class PreviewDelegate: UIResponder, UIApplicationDelegate, UIWindowSceneDelegate
             write(["error": "Switcher missing", "classes": all.map { String(describing: type(of: $0)) }])
             return
         }
+        if ProcessInfo.processInfo.arguments.contains("install") {
+            let install = all.first { $0.accessibilityIdentifier == "lc.appList.install" } as? UIButton
+            install?.performPrimaryAction()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.record(button) }
+            return
+        }
         if ProcessInfo.processInfo.arguments.contains("opened") {
             button.performPrimaryAction()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.record(button) }
@@ -99,6 +101,7 @@ class PreviewDelegate: UIResponder, UIApplicationDelegate, UIWindowSceneDelegate
                "buttonFrame": NSCoder.string(for: button.convert(button.bounds, to: window)),
                "menuTitle": button.menu?.title ?? "", "frames": frames,
                "labels": visible.compactMap { ($0 as? UILabel)?.text },
+               "installButtonFrame": all.first { $0.accessibilityIdentifier == "lc.appList.install" }.map { NSCoder.string(for: $0.convert($0.bounds, to: window)) } ?? "",
                "images": visible.filter { ($0 as? UIImageView)?.image != nil }.count])
     }
 
