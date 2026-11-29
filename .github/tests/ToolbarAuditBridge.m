@@ -24,7 +24,7 @@
 @implementation NSUserDefaults (PreviewCompanion)
 + (NSString *)builtInAppIdentifier {
     NSArray *arguments = NSProcessInfo.processInfo.arguments;
-    if ([arguments containsObject:@"lc-apps"] || [arguments containsObject:@"lc-sources"]) return nil;
+    if ([arguments containsObject:@"lc-apps"] || [arguments containsObject:@"lc-sources"] || [arguments containsObject:@"download"]) return nil;
     return [arguments containsObject:@"si"] ? @"builtinSideInstaller" : @"builtinSideStore";
 }
 @end

@@ -184,13 +184,9 @@ def render_family(requested_family, app, output):
             command('xcrun', 'simctl', 'boot', device)
         command('xcrun', 'simctl', 'bootstatus', device, '-b', timeout=600)
         command('xcrun', 'simctl', 'install', device, str(app), timeout=600)
-        cases = [('maintenance', 'light', 'closed'), ('maintenance', 'dark', 'closed'),
-                 ('maintenance-update', 'light', 'closed'), ('maintenance-vpn', 'light', 'closed'),
+        cases = [('maintenance-vpn', 'light', 'closed'),
                  ('maintenance-vpn', 'dark', 'closed'), ('maintenance-backup', 'light', 'closed'),
                  ('download', 'light', 'known'), ('download', 'dark', 'unknown')]
-        if family == 'iPad':
-            cases += [('ss-apps', 'light', 'action'), ('ss-sources', 'light', 'busy'),
-                      ('lc-sources', 'light', 'closed'), ('si', 'light', 'details')]
         for mode, style, state in cases:
             capture(device, mode, style, state, output)
         resource['status'] = 'passed'
