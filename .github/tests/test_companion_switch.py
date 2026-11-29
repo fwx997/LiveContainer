@@ -41,10 +41,14 @@ class CompanionHarnessTests(unittest.TestCase):
         toolbar = production_method(sources, ".toolbar {")
         leading = production_method(toolbar, "ToolbarItem(placement: .topBarLeading)")
         trailing = production_method(toolbar, "ToolbarItem(placement: .topBarTrailing)")
-        self.assertIn("LCAddAndCompanionControl", leading)
-        self.assertIn("isManagingSources = true", leading)
-        self.assertIn("await viewModel.refreshAllSources()", trailing)
-        self.assertIn("viewModel.isRefreshingAll", trailing)
+        self.assertIn("sourcesAddControls", leading)
+        self.assertIn("sourcesRefreshControl", trailing)
+        add = production_method(sources, "private var sourcesAddControls:")
+        refresh = production_method(sources, "private var sourcesRefreshControl:")
+        self.assertIn("LCAddAndCompanionControl", add)
+        self.assertIn("isManagingSources = true", add)
+        self.assertIn("await viewModel.refreshAllSources()", refresh)
+        self.assertIn("viewModel.isRefreshingAll", refresh)
 
     def test_app_list_offers_install_and_switch_together(self):
         views = ROOT / "LiveContainerSwiftUI/Views"

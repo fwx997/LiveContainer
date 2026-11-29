@@ -494,6 +494,31 @@ struct LCSourcesView: View {
     @EnvironmentObject private var sharedModel : SharedModel
     
     @State private var isViewAppeared = false
+
+    @ViewBuilder
+    private var sourcesAddControls: some View {
+        if LCCompanionBridge.availableApps().count > 1 {
+            LCAddAndCompanionControl(label: "lc.sources.addSource".loc) {
+                isManagingSources = true
+            }
+            .frame(width: 88, height: 44)
+        } else {
+            Button("lc.sources.addSource".loc, systemImage: "plus") { isManagingSources = true }
+        }
+    }
+
+    private var sourcesRefreshControl: some View {
+        Group {
+            if viewModel.isRefreshingAll {
+                ProgressView()
+            } else {
+                Button("lc.sources.refreshAll".loc, systemImage: "arrow.clockwise") {
+                    Task { await viewModel.refreshAllSources() }
+                }
+            }
+        }
+        .frame(width: 44, height: 44)
+    }
     
     var body: some View {
         NavigationView {
@@ -546,28 +571,10 @@ struct LCSourcesView: View {
             .navigationTitle("lc.tabView.sources".loc)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if LCCompanionBridge.availableApps().count > 1 {
-                        LCAddAndCompanionControl(label: "lc.sources.addSource".loc) {
-                            isManagingSources = true
-                        }
-                        .frame(width: 88, height: 44)
-                    } else {
-                        Button("lc.sources.addSource".loc, systemImage: "plus") {
-                            isManagingSources = true
-                        }
-                    }
+                    sourcesAddControls
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Group {
-                        if viewModel.isRefreshingAll {
-                            ProgressView()
-                        } else {
-                            Button("lc.sources.refreshAll".loc, systemImage: "arrow.clockwise") {
-                                Task { await viewModel.refreshAllSources() }
-                            }
-                        }
-                    }
-                    .frame(width: 44, height: 44)
+                    sourcesRefreshControl
                 }
             }
         }
