@@ -42,7 +42,7 @@ final class LCInstallAndCompanionView: UIStackView {
         let installSlot = UIView(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
         installButton.frame = installSlot.bounds
         installButton.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        let symbol = UIImage.SymbolConfiguration(pointSize: 22, weight: .regular)
+        let symbol = UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)
         installButton.setImage(UIImage(systemName: "plus", withConfiguration: symbol), for: .normal)
         installButton.tintColor = .label
         installButton.showsMenuAsPrimaryAction = true

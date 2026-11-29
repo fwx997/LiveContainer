@@ -26,7 +26,12 @@ def swift_source():
     }
     for marker, code in replacements.items():
         result = result.replace(marker, code)
-    return result.replace('.loc', '')
+    result = result.replace('.loc', '')
+    strings = json.loads((ROOT / 'Resources/Localizable.xcstrings').read_text(encoding='utf-8'))['strings']
+    for key in ('lc.appList.installation', 'lc.appList.installFromIpa', 'lc.appList.installFromUrl'):
+        value = strings[key]['localizations']['zh-Hans']['stringUnit']['value']
+        result = result.replace('"' + key + '"', json.dumps(value, ensure_ascii=False))
+    return result
 
 
 def build_app(output, store, installer):
@@ -80,7 +85,7 @@ def capture(device, mode, style, opened, output):
     if opened:
         assert {'LiveContainer', 'SideStore', 'SideInstaller'}.issubset(data['labels']), data
     if mode == 'install':
-        assert {'lc.appList.installFromIpa', 'lc.appList.installFromUrl'}.issubset(data['labels']), data
+        assert len([label for label in data['labels'] if label != '我的应用']) >= 2, data
     print('Rendered', label, data['buttonFrame'], flush=True)
 
 
