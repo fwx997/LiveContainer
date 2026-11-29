@@ -42,6 +42,35 @@ private struct LiveAppsPreview: View {
     }
 }
 
+private struct LiveDownloadPreview: View {
+    @StateObject private var helper = DownloadHelper.preview()
+    var body: some View {
+        LiveAppsPreview().downloadAlert(helper: helper)
+    }
+}
+
+private struct MaintenancePreview: View {
+    let mode: String
+    var body: some View {
+        NavigationStack {
+            destination
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {} label: { Label("设置", systemImage: "chevron.left") }
+                    }
+                }
+        }
+    }
+    @ViewBuilder private var destination: some View {
+        switch mode {
+        case "maintenance-update": LCCombinedUpdateView()
+        case "maintenance-vpn": LCCombinedVPNView()
+        case "maintenance-backup": LCRecoveryBackupView()
+        default: LCCombinedMaintenanceView()
+        }
+    }
+}
+
 private final class BarActions: NSObject {
     let item = UIBarButtonItem(systemItem: .add)
     var count = 0
@@ -75,7 +104,9 @@ final class PreviewDelegate: UIResponder, UIApplicationDelegate, UIWindowSceneDe
         } else if args.contains("lc-apps") {
             window.rootViewController = UIHostingController(rootView: LiveAppsPreview())
         } else if args.contains("download") {
-            window.rootViewController = UIHostingController(rootView: DownloadAlert(helper: DownloadHelper.preview()))
+            window.rootViewController = UIHostingController(rootView: LiveDownloadPreview())
+        } else if let mode = args.first(where: { $0.hasPrefix("maintenance") }) {
+            window.rootViewController = UIHostingController(rootView: MaintenancePreview(mode: mode))
         } else {
             window.rootViewController = storeNavigation(args)
         }
@@ -156,7 +187,8 @@ final class PreviewDelegate: UIResponder, UIApplicationDelegate, UIWindowSceneDe
         let switchers = all.filter { $0.accessibilityIdentifier == "lc.companion.switch" }
         let stable = markerBefore == nil || actions.item.customView.map(ObjectIdentifier.init) == markerBefore
         precondition(stable, "Starting an activity must preserve the combined control")
-        precondition(switchers.count == (ProcessInfo.processInfo.arguments.contains("download") ? 0 : 1), "Expected exactly one switcher outside the download preview")
+        let isMaintenance = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("maintenance") }
+        precondition(switchers.count == (isMaintenance ? 0 : 1), "Expected one switcher on the underlying app page")
         let data: [String: Any] = ["frames": frames, "labels": visible.compactMap { ($0 as? UILabel)?.text },
             "switcherCount": switchers.count, "currentApp": LCCompanionBridge.currentAppIdentifier(),
             "originalActionCount": actions.count, "busyGroupPreserved": stable,

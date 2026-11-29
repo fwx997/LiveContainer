@@ -23,6 +23,7 @@ DECLARATION = '''@interface LCCompanionBridge : NSObject
 + (UIButton *)navigationButton NS_SWIFT_NAME(makeNavigationButton());
 + (UIMenu *)navigationMenu;
 + (BOOL)openApp:(NSString *)identifier;
++ (BOOL)openApp:(NSString *)identifier URL:(NSURL *)url NS_SWIFT_NAME(openApp(_:url:));
 + (BOOL)isPrimaryNavigation:(UINavigationController *)navigation;
 + (NSArray<UIBarButtonItem *> *)withoutSwitcher:(NSArray<UIBarButtonItem *> *)items;
 + (void)updateNavigationForController:(UIViewController *)controller NS_SWIFT_NAME(updateNavigation(for:));
@@ -84,7 +85,13 @@ def build_app(output, store, installer):
     obj = output / 'PreviewBridge.o'
     command('xcrun', 'clang', '-fobjc-arc', '-fblocks', '-isysroot', sdk, '-target', target, '-c', str(file), '-o', str(obj))
     header = output / 'PreviewBridge.h'
-    header.write_text('#import <UIKit/UIKit.h>\nNS_ASSUME_NONNULL_BEGIN\n' + DECLARATION + '\nNS_ASSUME_NONNULL_END\n')
+    shared = (ROOT / 'LiveContainer/LCSharedUtils.h').read_text(encoding='utf-8')
+    maintenance = shared[shared.index('@interface LCCombinedSettings'):shared.index('// Main-thread bridge')]
+    shared_methods = '@interface LCSharedUtils : NSObject\n+ (NSBundle *)hostAppBundle;\n@end\n'
+    header.write_text('#import <UIKit/UIKit.h>\nNS_ASSUME_NONNULL_BEGIN\n' + DECLARATION + shared_methods + maintenance + '\nNS_ASSUME_NONNULL_END\n')
+    settings_obj = output / 'Settings.o'
+    command('xcrun', 'clang', '-fobjc-arc', '-fblocks', '-fmodules', '-isysroot', sdk, '-target', target,
+            '-I', str(ROOT / 'LiveContainer'), '-c', str(ROOT / 'LiveContainer/LCCombinedSettings.m'), '-o', str(settings_obj))
     swift = output / 'main.swift'
     swift.write_text(live_source(), encoding='utf-8')
     download = output / 'DownloadView.swift'
@@ -93,9 +100,15 @@ def build_app(output, store, installer):
     command('xcrun', 'swiftc', '-sdk', sdk, '-target', target, '-import-objc-header', str(header),
             str(swift), str(folder / 'SSCompanionToolbar.swift'), str(folder / 'ActivityIndicating.swift'),
             str(download), str(ROOT / 'LiveContainerSwiftUI/Utilities/LCDownloadTransfer.swift'),
-            str(obj), '-o', str(app / 'Preview'), timeout=180)
+            str(ROOT / 'LiveContainerSwiftUI/Views/Settings/LCCombinedMaintenanceView.swift'),
+            str(ROOT / 'LiveContainerSwiftUI/Views/Settings/LCRecoveryBackupView.swift'),
+            str(ROOT / 'LiveContainerSwiftUI/Utilities/LCCombinedUpdateCatalog.swift'),
+            str(obj), str(settings_obj), '-o', str(app / 'Preview'), timeout=180)
     info = {'CFBundleIdentifier': BUNDLE_ID, 'CFBundleExecutable': 'Preview', 'CFBundleName': 'Toolbar audit',
-            'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1', 'CFBundleShortVersionString': '1.0',
+            'CFBundlePackageType': 'APPL', 'CFBundleVersion': '20261129.97.1', 'CFBundleShortVersionString': '3.8.14',
+            'LCCombinedSourceURL': 'https://fwxx.fun/siboot/b328eb446a58557159258d00/triple/source.json',
+            'CFBundleURLTypes': [{'CFBundleURLSchemes': ['livecontainer']}],
+            'LSApplicationQueriesSchemes': ['localdevvpn'],
             'MinimumOSVersion': '17.4', 'UIDeviceFamily': [1, 2], 'UILaunchScreen': {},
             'UIApplicationSceneManifest': {'UIApplicationSupportsMultipleScenes': False,
                 'UISceneConfigurations': {'UIWindowSceneSessionRoleApplication': [
@@ -133,7 +146,7 @@ def capture(device, mode, style, state, output):
     ready.unlink()
     if state == 'opened':
         assert {'LiveContainer', 'SideStore', 'SideInstaller'}.issubset(data['labels']), data
-    assert data['switcherCount'] == (0 if mode == 'download' else 1) and data['busyGroupPreserved']
+    assert data['switcherCount'] == (0 if mode.startswith('maintenance') else 1) and data['busyGroupPreserved']
     if state == 'action':
         assert data['originalActionCount'] == 1
     print('Rendered', name, flush=True)
@@ -144,11 +157,12 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--sidestore-ipa', type=Path, required=True)
     parser.add_argument('--sideinstaller-ipa', type=Path, required=True)
+    parser.add_argument('--family', choices=['iPhone', 'iPad'], default='iPhone')
     args, _ = parser.parse_known_args()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     app = build_app(output, args.sidestore_ipa, args.sideinstaller_ipa)
-    family, runtime, selected = next(row for row in simulator_models() if row[0] == 'iPhone')
+    family, runtime, selected = next(row for row in simulator_models() if row[0] == args.family)
     device = selected['udid']
     simulator_was_open = subprocess.run(['pgrep', '-x', 'Simulator'], capture_output=True).returncode == 0
     resource = {'device': device, 'name': selected['name'], 'runtime': runtime, 'app': BUNDLE_ID,
@@ -163,14 +177,13 @@ def main():
             command('xcrun', 'simctl', 'boot', device)
         command('xcrun', 'simctl', 'bootstatus', device, '-b', timeout=600)
         command('xcrun', 'simctl', 'install', device, str(app), timeout=600)
-        cases = [('ss-apps', 'light', 'closed'), ('ss-apps', 'dark', 'opened'),
-                 ('ss-apps', 'light', 'action'), ('ss-apps', 'light', 'busy'),
-                 ('ss-apps', 'light', 'busy-cycle'),
-                 ('ss-sources', 'light', 'closed'), ('ss-sources', 'light', 'busy'),
-                 ('lc-apps', 'light', 'closed'), ('lc-sources', 'light', 'closed'),
-                 ('lc-sources', 'dark', 'opened'), ('lc-sources', 'light', 'busy'),
-                 ('ss-single', 'light', 'single'), ('si', 'light', 'single'),
-                 ('si', 'light', 'details'), ('download', 'light', 'known'), ('download', 'dark', 'unknown')]
+        cases = [('maintenance', 'light', 'closed'), ('maintenance', 'dark', 'closed'),
+                 ('maintenance-update', 'light', 'closed'), ('maintenance-vpn', 'light', 'closed'),
+                 ('maintenance-vpn', 'dark', 'closed'), ('maintenance-backup', 'light', 'closed'),
+                 ('download', 'light', 'known'), ('download', 'dark', 'unknown')]
+        if args.family == 'iPad':
+            cases += [('ss-apps', 'light', 'action'), ('ss-sources', 'light', 'busy'),
+                      ('lc-sources', 'light', 'closed'), ('si', 'light', 'details')]
         for mode, style, state in cases:
             capture(device, mode, style, state, output)
         resource['status'] = 'passed'

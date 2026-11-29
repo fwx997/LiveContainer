@@ -107,40 +107,36 @@ public final class DownloadHelper : ObservableObject {
 }
 
 struct DownloadAlert : View {
-    @StateObject var helper : DownloadHelper
+    @ObservedObject var helper : DownloadHelper
     var body: some View {
-        
-        Color.black.opacity(0.2) // Semi-transparent grey background
-            .edgesIgnoringSafeArea(.all) // Covers entire screen
-        
-        VStack {
-            Text(statusTitle)
-                .font(.headline)
-                .padding(.top)
-            
-            Group {
-                if helper.totalSize > 0 { ProgressView(value: helper.downloadProgress, total: 1) }
-                else { ProgressView() }
+        NavigationStack {
+            VStack(spacing: 20) {
+                transferProgress
+                VStack(spacing: 4) {
+                    Text(sizeText).font(.subheadline).monospacedDigit()
+                    Text(transferText).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
             }
-            .padding()
-            
-            VStack(spacing: 4) {
-                Text(sizeText).font(.subheadline).monospacedDigit()
-                Text(transferText).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-            }
-            .padding(.bottom)
-            
-            Button(action: cancelDownload) {
-                Text("lc.common.cancel".loc)
-                    .foregroundColor(.red)
-                    .padding(.bottom)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 24)
+            .navigationTitle(statusTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("lc.common.cancel".loc, action: cancelDownload)
+                        .disabled(helper.cancelled)
+                }
             }
         }
-        .frame(width: 300)
-        .background(Color(UIColor.secondarySystemBackground))
-        .cornerRadius(12)
-        .shadow(radius: 10)
-        .padding()
+        .presentationDetents([.height(240)])
+        .presentationDragIndicator(.hidden)
+        .interactiveDismissDisabled()
+    }
+
+    @ViewBuilder
+    private var transferProgress: some View {
+        if helper.totalSize > 0 { ProgressView(value: helper.downloadProgress, total: 1) }
+        else { ProgressView() }
     }
 
     private var statusTitle: String {
@@ -176,24 +172,13 @@ struct DownloadAlert : View {
 
 public struct DownloadAlertModifier: ViewModifier {
     @ObservedObject var helper : DownloadHelper
-    @State var show = false
     
     public func body(content: Content) -> some View {
-
-        ZStack {
-            content
-            if show {
-                DownloadAlert(helper: helper)
-                
-            }
-            
+        content.sheet(isPresented: Binding(
+            get: { helper.isDownloading },
+            set: { if !$0 { helper.cancel() } })) {
+            DownloadAlert(helper: helper)
         }
-        .onChange(of: helper.isDownloading) { newVal in
-            withAnimation(.easeInOut(duration: 0.1)) {
-                show = newVal
-            }
-        }
-        .onAppear { show = helper.isDownloading }
     }
 }
 
