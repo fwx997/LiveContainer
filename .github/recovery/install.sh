@@ -9,13 +9,26 @@ state="${SIBOOT_HOME:-$HOME/.siboot}"
 source_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 source_ipa="$source_dir/assets/LiveContainer+SideStore+SideInstaller.ipa"
 stage=
+lock_stage=
 child=
 lock_owned=0
 fail() { printf '%s\n' "$1" >&2; exit 1; }
 matches() { [ -f "$1" ] && [ "$(sha256sum "$1" | cut -d ' ' -f 1)" = "$2" ]; }
+try_lock() {
+  lock_stage=$(mktemp -d "$state/recovery-lock.XXXXXX")
+  printf '%s\n' "$$" > "$lock_stage/pid"
+  # Publish a populated directory atomically; a killed initializer never
+  # leaves an empty active lock. Linux mv -T also replaces an old empty lock.
+  if mv -T "$lock_stage" "$state/recovery.lock" 2>/dev/null; then lock_stage=; return 0; fi
+  rm -f "$lock_stage/pid"
+  rmdir "$lock_stage"
+  lock_stage=
+  return 1
+}
 cleanup() {
   if [ -n "$child" ]; then kill "$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; fi
   [ -z "$stage" ] || rm -rf "$stage"
+  if [ -n "$lock_stage" ]; then rm -f "$lock_stage/pid"; rmdir "$lock_stage" 2>/dev/null || true; fi
   if [ "$lock_owned" = 1 ]; then rm -f "$state/recovery.lock/pid" "$state/recovery.lock/core.pid"; rmdir "$state/recovery.lock" 2>/dev/null || true; fi
 }
 trap cleanup 0
@@ -24,7 +37,7 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 mkdir -p "$state/bin" "$state/recovery-work"
 state=$(CDPATH= cd -- "$state" && pwd)
-if ! mkdir "$state/recovery.lock" 2>/dev/null; then
+if ! try_lock; then
   owner=$(cat "$state/recovery.lock/pid" 2>/dev/null || true)
   case "$owner" in ''|*[!0-9]*) fail '另一次安装正在初始化，请稍后重试。' ;; esac
   kill -0 "$owner" 2>/dev/null && fail '另一次安装仍在进行。请在原终端退出后重试。'
@@ -32,7 +45,7 @@ if ! mkdir "$state/recovery.lock" 2>/dev/null; then
   case "$core_pid" in ''|*[!0-9]*) ;; *) kill -0 "$core_pid" 2>/dev/null && fail '上一次签名仍在进行，请在原终端退出后重试。' ;; esac
   rm -f "$state/recovery.lock/pid" "$state/recovery.lock/core.pid"
   rmdir "$state/recovery.lock" || fail '无法释放上次安装的锁。'
-  mkdir "$state/recovery.lock"
+  try_lock || fail '另一次安装已取得锁，请稍后重试。'
 fi
 lock_owned=1
 printf '%s\n' "$$" > "$state/recovery.lock/pid"
@@ -58,12 +71,23 @@ state=$(CDPATH= cd -- "$cache/.." && pwd)
 core="$cache/siboot-core"
 ipa="$cache/LiveContainer+SideStore+SideInstaller.ipa"
 work=
+lock_stage=
 child=
 locked=0
 inherited=0
+try_lock() {
+  lock_stage=$(mktemp -d "$state/recovery-lock.XXXXXX")
+  printf '%s\n' "$$" > "$lock_stage/pid"
+  if mv -T "$lock_stage" "$state/recovery.lock" 2>/dev/null; then lock_stage=; return 0; fi
+  rm -f "$lock_stage/pid"
+  rmdir "$lock_stage"
+  lock_stage=
+  return 1
+}
 cleanup() {
   if [ -n "$child" ]; then kill "$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; fi
   [ -z "$work" ] || rm -rf "$work"
+  if [ -n "$lock_stage" ]; then rm -f "$lock_stage/pid"; rmdir "$lock_stage" 2>/dev/null || true; fi
   if [ "$locked" = 1 ] || [ "$inherited" = 1 ]; then rm -f "$state/recovery.lock/core.pid"; fi
   if [ "$locked" = 1 ]; then rm -f "$state/recovery.lock/pid"; rmdir "$state/recovery.lock" 2>/dev/null || true; fi
 }
@@ -74,7 +98,7 @@ trap 'exit 129' HUP
 owner=$(cat "$state/recovery.lock/pid" 2>/dev/null || true)
 if [ -n "${SIBOOT_RECOVERY_LOCK_PID:-}" ] && [ "$owner" = "$SIBOOT_RECOVERY_LOCK_PID" ] && kill -0 "$owner" 2>/dev/null; then
   inherited=1 # The preparing installer owns this lock while it waits for us.
-elif mkdir "$state/recovery.lock" 2>/dev/null; then
+elif try_lock; then
   locked=1
 else
   owner=$(cat "$state/recovery.lock/pid" 2>/dev/null || true)
@@ -84,7 +108,7 @@ else
   case "$core_pid" in ''|*[!0-9]*) ;; *) kill -0 "$core_pid" 2>/dev/null && { echo '上一次签名仍在进行，请在原终端退出后重试。' >&2; exit 1; } ;; esac
   rm -f "$state/recovery.lock/pid" "$state/recovery.lock/core.pid"
   rmdir "$state/recovery.lock"
-  mkdir "$state/recovery.lock"
+  try_lock || { echo '另一次安装已取得锁，请稍后重试。' >&2; exit 1; }
   locked=1
 fi
 if [ "$locked" = 1 ]; then printf '%s\n' "$$" > "$state/recovery.lock/pid"; fi
