@@ -96,10 +96,10 @@ struct LCCombinedUpdateView: View {
                 latestBuild = nil
             }
             .disabled(checking)
-            Button("前往 SideStore 更新") { openUpdater() }
+            Button("前往 SideStore 下载或安装") { openUpdater() }
                 .disabled(checking || LCCombinedSettings.normalizedUpdateURL(address) == nil)
         } footer: {
-            Text("安装更新时会打开 SideStore。验证更新包后，按本地恢复备份的设置保存，再继续签名和安装。")
+            Text("在 SideStore 可以直接下载完整更新包。开启自动替换后，校验通过的 ZIP 会存入所选的恢复文件夹。使用 SideStore 签名安装时需要登录。")
         }
     }
 

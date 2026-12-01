@@ -45,7 +45,7 @@
 + (BOOL)retainDownloadedPackage:(NSURL * _Nonnull)zip SHA256:(NSString * _Nonnull)sha256 error:(NSError * _Nullable * _Nullable)error;
 + (BOOL)capturePackage:(NSURL * _Nonnull)zip bundleURL:(NSURL * _Nonnull)bundleURL error:(NSError * _Nullable * _Nullable)error;
 + (void)saveWithCompletion:(void (^ _Nonnull)(NSError * _Nullable error))completion NS_SWIFT_NAME(saveWithCompletion(_:));
-+ (void)saveAutomaticallyForBuild:(NSString * _Nonnull)build packageRevision:(NSString * _Nonnull)packageRevision completion:(void (^ _Nonnull)(NSError * _Nullable error))completion NS_SWIFT_NAME(saveAutomatically(forBuild:packageRevision:completion:));
++ (void)publishAutomaticallyForBuild:(NSString * _Nonnull)build packageRevision:(NSString * _Nonnull)packageRevision completion:(void (^ _Nonnull)(BOOL saved, NSError * _Nullable error))completion;
 @end
 
 // Main-thread bridge shared by the three separately loaded applications.

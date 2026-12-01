@@ -557,19 +557,18 @@ static BOOL LCRecoveryPerform(BOOL (^operation)(NSURL *, NSError **), NSError **
     });
 }
 
-+ (void)saveAutomaticallyForBuild:(NSString *)build packageRevision:(NSString *)packageRevision completion:(void (^)(NSError *))completion {
-    NSUserDefaults *defaults = LCRecoveryDefaults();
-    if (![defaults boolForKey:LCRecoveryAutomaticKey] || ![defaults dataForKey:LCRecoveryBookmarkKey]) {
-        dispatch_async(dispatch_get_main_queue(), ^{ completion(nil); });
-        return;
-    }
++ (void)publishAutomaticallyForBuild:(NSString *)build packageRevision:(NSString *)packageRevision completion:(void (^)(BOOL, NSError *))completion {
     NSString *expectedBuild = [build isKindOfClass:NSString.class] ? [build copy] : @"";
     NSString *expectedRevision = [packageRevision isKindOfClass:NSString.class] ? [packageRevision copy] : @"";
     LCRecoveryBeginActivity();
     dispatch_async(LCRecoveryQueue(), ^{
-        NSError *failure;
-        LCRecoveryPerform(^BOOL(NSURL *root, NSError **error) { return LCRecoverySave(root, expectedBuild, expectedRevision, error); }, &failure);
-        dispatch_async(dispatch_get_main_queue(), ^{ LCRecoveryEndActivity(); completion(failure); });
+        NSUserDefaults *defaults = LCRecoveryDefaults();
+        BOOL enabled = [defaults boolForKey:LCRecoveryAutomaticKey] && [defaults dataForKey:LCRecoveryBookmarkKey] != nil;
+        NSError *failure = nil;
+        BOOL saved = enabled && LCRecoveryPerform(^BOOL(NSURL *root, NSError **error) {
+            return LCRecoverySave(root, expectedBuild, expectedRevision, error);
+        }, &failure);
+        dispatch_async(dispatch_get_main_queue(), ^{ LCRecoveryEndActivity(); completion(saved, failure); });
     });
 }
 @end

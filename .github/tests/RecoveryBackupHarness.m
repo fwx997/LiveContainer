@@ -204,8 +204,8 @@ static void activityScenarios(void) {
         expect(![[LCRecoveryBackup status][@"busy"] boolValue] && [LCRecoveryBackup switchBlockReason] == nil,
                @"successful completion releases switch protection");
         [LCRecoveryDefaults() setBool:YES forKey:LCRecoveryAutomaticKey];
-        [LCRecoveryBackup saveAutomaticallyForBuild:@"20261129.101" packageRevision:@"github-previous-1" completion:^(NSError *failure) {
-            expect(failure != nil, @"automatic identity/build failure is reported");
+        [LCRecoveryBackup publishAutomaticallyForBuild:@"20261129.101" packageRevision:@"github-previous-1" completion:^(BOOL saved, NSError *failure) {
+            expect(!saved && failure != nil, @"automatic identity/build failure is reported");
             expect([LCRecoveryBackup switchBlockReason] == nil && ![[LCRecoveryBackup status][@"busy"] boolValue],
                    @"failed save also releases switch protection");
             [[NSUserDefaults standardUserDefaults] removePersistentDomainForName:TestDefaults];

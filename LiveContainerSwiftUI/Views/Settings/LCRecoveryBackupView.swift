@@ -77,7 +77,7 @@ struct LCRecoveryBackupView: View {
                             .foregroundStyle(Color(uiColor: .tertiaryLabel))
                     }
                 }
-                Toggle("更新后自动保存", isOn: Binding(get: { model.automatic }, set: model.changeAutomatic))
+                Toggle("下载后自动替换", isOn: Binding(get: { model.automatic }, set: model.changeAutomatic))
                     .disabled(!model.configured)
                 Button { model.save() } label: {
                     HStack {
@@ -87,7 +87,7 @@ struct LCRecoveryBackupView: View {
                 }
                 .disabled(!model.configured || model.working)
             } header: { Text("保存") } footer: {
-                Text("直接保存已下载的完整 ZIP，无需重复下载或重新打包。已有的安装脚本继续复用；首次缺少脚本时会自动补齐。")
+                Text("下载并校验后，可自动替换所选文件夹里的完整 ZIP。已有的安装脚本继续复用；首次缺少脚本时会自动补齐。")
             }
             .disabled(model.working)
             Section {
