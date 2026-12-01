@@ -28390,6 +28390,74 @@
         }
       }
     },
+    "lc.shareExtension.error.installURL": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to build install URL."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法生成安装链接。"
+          }
+        }
+      }
+    },
+    "lc.shareExtension.error.launchURL": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to build launch URL."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法生成启动链接。"
+          }
+        }
+      }
+    },
+    "lc.shareExtension.error.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shared item is still loading."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享内容仍在加载，请稍后再试。"
+          }
+        }
+      }
+    },
+    "lc.shareExtension.error.sideStoreURL": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to build SideStore launch URL."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法生成 SideStore 启动链接。"
+          }
+        }
+      }
+    },
     "lc.shareExtension.error.noContainer" : {
       "extractionState" : "stale",
       "localizations" : {

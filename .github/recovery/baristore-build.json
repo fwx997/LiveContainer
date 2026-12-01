@@ -1,8 +1,8 @@
 {
-  "version": "1.1.3-triple.6",
-  "sha256": "57723c843decb61e0fc07f4eb8856f7dceecfa638455e5688b318737ea05a31b",
-  "source_commit": "9d4be0cb70fa8576d8aa20538479edb9a73fbf00",
-  "actions_run": 46636108264,
+  "version": "1.1.3-triple.7",
+  "sha256": "f0fea6ad8c0ac7206c5b589c0515696195a32150a54ffea0faa7ac13c029dd2b",
+  "source_commit": "8994292053091b0e4c0047709d513a559bca5c06",
+  "actions_run": 46659116095,
   "repository": "fwx997/BariStore",
-  "bytes": 9756496
+  "bytes": 9755376
 }
