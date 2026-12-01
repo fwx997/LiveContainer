@@ -147,7 +147,7 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
                     self?.refreshView()
                 }
             }
-            menuChildren.append(UIMenu(title: "Containers", options: .displayInline, children: containerActions))
+            menuChildren.append(UIMenu(title: "lc.common.container".loc, options: .displayInline, children: containerActions))
         }
 
         // 2. Main Section

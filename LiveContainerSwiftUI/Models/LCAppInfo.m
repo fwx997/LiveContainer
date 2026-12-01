@@ -1,3 +1,4 @@
+#import "Localization.h"
 @import CommonCrypto;
 @import MachO;
 
@@ -105,7 +106,7 @@
     } else if (_infoPlist[@"CFBundleExecutable"]) {
         return _infoPlist[@"CFBundleExecutable"];
     } else {
-        return @"App Corrupted, Please Reinstall This App";
+        return @"App Corrupted, Please Reinstall This App".localized;
     }
 }
 
@@ -117,7 +118,7 @@
     if(version) {
         return version;
     } else {
-        return @"Unknown";
+        return @"Unknown".localized;
     }
 }
 
@@ -131,7 +132,7 @@
     if(ans) {
         return ans;
     } else {
-        return @"Unknown";
+        return @"Unknown".localized;
     }
 }
 
@@ -260,7 +261,7 @@
         @"IgnoreManifestScope": @YES,
         @"IsRemovable": @YES,
         @"Label": self.displayName,
-        @"PayloadDescription": [NSString stringWithFormat:@"Web Clip for launching %@ (%@) in LiveContainer", self.displayName, self.bundlePath.lastPathComponent],
+        @"PayloadDescription": [NSString stringWithFormat:@"Web Clip for launching %@ (%@) in LiveContainer".localized, self.displayName, self.bundlePath.lastPathComponent],
         @"PayloadDisplayName": self.displayName,
         @"PayloadIdentifier": self.bundleIdentifier,
         @"PayloadType": @"com.apple.webClip.managed",
@@ -272,7 +273,7 @@
     };
     return @{
         @"ConsentText": @{
-            @"default": [NSString stringWithFormat:@"This profile installs a web clip which opens %@ (%@) in LiveContainer", self.displayName, self.bundlePath.lastPathComponent]
+            @"default": [NSString stringWithFormat:@"This profile installs a web clip which opens %@ (%@) in LiveContainer".localized, self.displayName, self.bundlePath.lastPathComponent]
         },
         @"PayloadContent": @[payload],
         @"PayloadDescription": payload[@"PayloadDescription"],

@@ -368,6 +368,57 @@
           }
         }
       }
+    },
+    "The refresh result App Group is unavailable. No refresh was started." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The refresh result App Group is unavailable. No refresh was started."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "续签结果所需的共享应用组不可用，本次未开始续签。"
+          }
+        }
+      }
+    },
+    "The built-in SideStore refresh bridge is missing. Reinstall the complete updated package. No refresh was started." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The built-in SideStore refresh bridge is missing. Reinstall the complete updated package. No refresh was started."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内置 SideStore 续签桥接组件缺失，请重新安装完整更新包。本次未开始续签。"
+          }
+        }
+      }
+    },
+    "Get refresh result for ${requestID}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get refresh result for ${requestID}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查询 ${requestID} 的续签结果"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

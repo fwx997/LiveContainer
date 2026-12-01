@@ -13,7 +13,7 @@ import UniformTypeIdentifiers
 enum SIShortcutValue {
     static func invalid(_ field: String) -> NSError {
         NSError(domain: "SideInstallerShortcuts", code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "SideInstaller returned an invalid \(field)."])
+                userInfo: [NSLocalizedDescriptionKey: String(format: NSLocalizedString("SideInstaller returned an invalid %@.", comment: "Shortcut result validation"), NSLocalizedString(field, comment: "Shortcut result field"))])
     }
 
     static func object(_ value: Any?) throws -> [String: Any] {
@@ -60,7 +60,7 @@ enum SIShortcutValue {
     }
 
     static func dialog(_ response: [String: Any], fallback: String = "Done.") -> IntentDialog {
-        let text = response["dialog"] as? String ?? fallback
+        let text = response["dialog"] as? String ?? NSLocalizedString(fallback, comment: "Shortcut result")
         return IntentDialog("\(text)")
     }
 }

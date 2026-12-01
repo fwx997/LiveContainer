@@ -1,3 +1,4 @@
+#import "Localization.h"
 //
 //  LivePlugInServer.m
 //  LiveContainer
@@ -72,7 +73,7 @@ static NSError *LCProcessError(NSString *description) {
         pendingRequests = [NSMutableDictionary new];
         NSString *appGroup = LCSharedUtils.appGroupID;
         if (!appGroup.length) {
-            listenerError = LCProcessError(@"Missing app group for LivePlugIn communication");
+            listenerError = LCProcessError(@"Missing app group for LivePlugIn communication".localized);
             return;
         }
 
@@ -82,19 +83,19 @@ static NSError *LCProcessError(NSString *description) {
         kern_return_t status = bootstrap_check_in(bootstrap_port, serviceName.UTF8String, &service);
 
         if (status != KERN_SUCCESS || !MACH_PORT_VALID(service)) {
-            listenerError = LCProcessError([NSString stringWithFormat:@"Unable to register the LivePlugIn service (bootstrap_check_in: %d)", status]);
+            listenerError = LCProcessError([NSString stringWithFormat:@"Unable to register the LivePlugIn service (bootstrap_check_in: %d)".localized, status]);
             return;
         }
         dispatch_queue_t xpcQueue = dispatch_queue_create("com.kdt.livecontainer.LivePlugIn.xpc.handling", DISPATCH_QUEUE_SERIAL);
         listener = xpc_connection_create(NULL, xpcQueue);
         if (!listener) {
             mach_port_mod_refs(mach_task_self(), service, MACH_PORT_RIGHT_RECEIVE, -1);
-            listenerError = LCProcessError(@"Unable to create the LivePlugIn XPC listener");
+            listenerError = LCProcessError(@"Unable to create the LivePlugIn XPC listener".localized);
             return;
         }
         xpc_connection_set_event_handler(listener, ^(xpc_object_t peer) {
             if (xpc_get_type(peer) != XPC_TYPE_CONNECTION) {
-                listenerError = LCProcessError(@"The LivePlugIn XPC listener was invalidated");
+                listenerError = LCProcessError(@"The LivePlugIn XPC listener was invalidated".localized);
                 if (bootstrapSource) dispatch_source_cancel(bootstrapSource);
                 for (xpc_connection_t connection in pendingConnections.allValues) xpc_connection_cancel(connection);
                 [pendingConnections removeAllObjects];
@@ -134,7 +135,7 @@ static NSError *LCProcessError(NSString *description) {
                     const char *message = xpc_dictionary_get_string(event, "error");
                     xpc_object_t reply = xpc_dictionary_create_reply(event);
                     if (reply) xpc_connection_send_message(peer, reply);
-                    [process failWithError:LCProcessError(message ? @(message) : @"LivePlugIn failed to launch")];
+                    [process failWithError:LCProcessError(message ? @(message) : @"LivePlugIn failed to launch".localized)];
                 } else {
                     xpc_connection_cancel(peer);
                 }
@@ -157,7 +158,7 @@ static NSError *LCProcessError(NSString *description) {
             xpc_connection_cancel(listener);
             listener = nil;
             mach_port_mod_refs(mach_task_self(), service, MACH_PORT_RIGHT_RECEIVE, -1);
-            listenerError = LCProcessError(@"Unable to create the LivePlugIn bootstrap receiver");
+            listenerError = LCProcessError(@"Unable to create the LivePlugIn bootstrap receiver".localized);
             return;
         }
         dispatch_source_set_event_handler(bootstrapSource, ^{ @autoreleasepool {
@@ -204,7 +205,7 @@ static NSError *LCProcessError(NSString *description) {
     }
     xpc_object_t reply = xpc_dictionary_create_reply(self.configurationRequest);
     if (!reply) {
-        [self failWithError:LCProcessError(@"Invalid LivePlugIn launch request")];
+        [self failWithError:LCProcessError(@"Invalid LivePlugIn launch request".localized)];
         return;
     }
     xpc_dictionary_set_data(reply, "payload", self.configurationData.bytes, self.configurationData.length);
@@ -215,7 +216,7 @@ static NSError *LCProcessError(NSString *description) {
 }
 
 - (void)failWithError:(NSError *)error {
-    [NSUserDefaults.lcUserDefaults setObject:[NSString stringWithFormat:@"LivePlugIn encountered an error: %@", error.localizedDescription] forKey:@"error"];
+    [NSUserDefaults.lcUserDefaults setObject:[NSString stringWithFormat:@"LivePlugIn encountered an error: %@".localized, error.localizedDescription] forKey:@"error"];
 }
 
 @end

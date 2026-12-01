@@ -1,3 +1,4 @@
+#import "Localization.h"
 @import Darwin;
 @import Foundation;
 @import MachO;
@@ -245,7 +246,7 @@ NSString *LCParseMachO(const char *path, bool readOnly, LCParseMachOCallback cal
     fstat(fd, &s);
     void *map = mmap(NULL, s.st_size, readOnly ? PROT_READ : (PROT_READ | PROT_WRITE), readOnly ? MAP_PRIVATE : MAP_SHARED, fd, 0);
     if (map == MAP_FAILED) {
-        return [NSString stringWithFormat:@"Failed to map %s: %s", path, strerror(errno)];
+        return [NSString stringWithFormat:@"Failed to map %s: %s".localized, path, strerror(errno)];
     }
 
     uint32_t magic = *(uint32_t *)map;
@@ -263,7 +264,7 @@ NSString *LCParseMachO(const char *path, bool readOnly, LCParseMachOCallback cal
     } else if (magic == MH_MAGIC_64 || magic == MH_MAGIC) {
         callback(path, (struct mach_header_64 *)map, fd, map);
     } else {
-        return @"Not a Mach-O file";
+        return @"Not a Mach-O file".localized;
     }
 
     msync(map, s.st_size, MS_SYNC);
@@ -275,14 +276,14 @@ NSString *LCParseMachO(const char *path, bool readOnly, LCParseMachOCallback cal
 NSString *LCPatchMachOFixupARM64eSlice(const char *path) {
     int fd = open(path, O_RDWR, 0600);
     if(fd < 0) {
-        return [NSString stringWithFormat:@"Failed to open %s: %s", path, strerror(errno)];
+        return [NSString stringWithFormat:@"Failed to open %s: %s".localized, path, strerror(errno)];
     }
     struct stat s = {0};
     fstat(fd, &s);
     void *map = mmap(NULL, s.st_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if(map == MAP_FAILED) {
         close(fd);
-        return [NSString stringWithFormat:@"Failed to map %s: %s", path, strerror(errno)];
+        return [NSString stringWithFormat:@"Failed to map %s: %s".localized, path, strerror(errno)];
     }
 
     uint32_t magic = *(uint32_t *)map;
@@ -483,11 +484,11 @@ NSString* getEntitlementXML(struct mach_header_64* header, void** entitlementXML
     struct code_signature_command* codeSignCommand = findSignatureCommand(header);
 
     if(!codeSignCommand) {
-        return @"Unable to find LC_CODE_SIGNATURE command.";
+        return @"Unable to find LC_CODE_SIGNATURE command.".localized;
     }
     struct ui_CS_SuperBlob* blob = (void*)header + codeSignCommand->dataoff;
     if(blob->magic != OSSwapInt32(0xfade0cc0)) {
-        return [NSString stringWithFormat:@"CodeSign blob magic mismatch %8x.", blob->magic];
+        return [NSString stringWithFormat:@"CodeSign blob magic mismatch %8x.".localized, blob->magic];
     }
     struct ui_CS_BlobIndex* entitlementBlobIndex = 0;
     struct ui_CS_BlobIndex* nowIndex = (void*)blob + sizeof(struct ui_CS_SuperBlob);
@@ -499,11 +500,11 @@ NSString* getEntitlementXML(struct mach_header_64* header, void** entitlementXML
         nowIndex = (void*)nowIndex + sizeof(struct ui_CS_BlobIndex);
     }
     if(entitlementBlobIndex == 0) {
-        return @"[LC] entitlement blob index not found.";
+        return @"[LC] entitlement blob index not found.".localized;
     }
     struct ui_CS_blob* entitlementBlob = (void*)blob + OSSwapInt32(entitlementBlobIndex->offset);
     if(entitlementBlob->magic != OSSwapInt32(0xfade7171)) {
-        return [NSString stringWithFormat:@"EntitlementBlob magic mismatch %8x.", blob->magic];
+        return [NSString stringWithFormat:@"EntitlementBlob magic mismatch %8x.".localized, blob->magic];
     };
     int32_t xmlLength = OSSwapInt32(entitlementBlob->length) - sizeof(struct ui_CS_blob);
     void* xmlPtr = (void*)entitlementBlob + sizeof(struct ui_CS_blob);

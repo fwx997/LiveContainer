@@ -313,7 +313,7 @@ static __weak AppSceneViewController *cellularSideStoreScene;
                 [self setUpAppPresenter];
             });
         } else {
-            NSError* error = [NSError errorWithDomain:@"LiveProcess" code:2 userInfo:@{NSLocalizedDescriptionKey: @"Failed to start app. Child process has unexpectedly crashed"}];
+            NSError* error = [NSError errorWithDomain:@"LiveProcess" code:2 userInfo:@{NSLocalizedDescriptionKey: @"Failed to start app. Child process has unexpectedly crashed".localized}];
             [delegate appSceneVC:self didInitializeWithError:error];
         }
     }];

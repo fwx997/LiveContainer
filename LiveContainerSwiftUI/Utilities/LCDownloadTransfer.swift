@@ -129,7 +129,7 @@ final class LCDownloadOperation: NSObject, URLSessionDownloadDelegate, @unchecke
             guard let response = response as? HTTPURLResponse else { return .failure(URLError(.badServerResponse)) }
             guard (200...299).contains(response.statusCode) else {
                 return .failure(NSError(domain: "LCDownloadHTTP", code: response.statusCode,
-                    userInfo: [NSLocalizedDescriptionKey: "HTTP Error: \(response.statusCode)"]))
+                    userInfo: [NSLocalizedDescriptionKey: String(format: NSLocalizedString("HTTP Error: %d", comment: "Download error"), response.statusCode)]))
             }
             do {
                 try FileManager.default.moveItem(at: location, to: destination)

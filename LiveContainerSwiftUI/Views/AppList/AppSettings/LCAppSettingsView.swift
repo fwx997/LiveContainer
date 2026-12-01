@@ -76,7 +76,7 @@ struct LCAppSettingsView: View {
                             Text("lc.appSettings.tweakFolder".loc)
                                 .foregroundColor(.primary)
                             Spacer()
-                            Text(model.uiTweakFolder == nil ? "None" : model.uiTweakFolder!)
+                            Text(model.uiTweakFolder == nil ? "lc.common.none".loc : model.uiTweakFolder!)
                                 .multilineTextAlignment(.trailing)
                         }
                     }
@@ -171,7 +171,7 @@ struct LCAppSettingsView: View {
                             }
                             .buttonStyle(BorderlessButtonStyle())
                         } else {
-                            Text("No file selected")
+                            Text("lc.common.noFileSelected".loc)
                                 .foregroundColor(.gray)
                         }
                         Button(action: {
@@ -403,7 +403,7 @@ struct LCAppSettingsView: View {
                         .foregroundStyle(.gray)
                 }
             } header: {
-                Text("lc.common.statistics")
+                Text("lc.common.statistics".loc)
             }
 
         }
@@ -537,7 +537,7 @@ struct LCAppSettingsView: View {
         do {
             let url = try result.get()
             guard url.startAccessingSecurityScopedResource() else {
-                errorInfo = "unable to access directory, startAccessingSecurityScopedResource returns false"
+                errorInfo = "unable to access directory, startAccessingSecurityScopedResource returns false".loc
                 errorShow = true
                 return
             }
@@ -556,7 +556,7 @@ struct LCAppSettingsView: View {
             }
             
             guard let bookmark = LCUtils.bookmark(for: url) else {
-                errorInfo = "Unable to generate a bookmark for the selected URL!"
+                errorInfo = "Unable to generate a bookmark for the selected URL!".loc
                 errorShow = true
                 return
             }

@@ -30,7 +30,7 @@ NSProgress *startSideStoreTrackedRefresh(NSString *requestIdentifier, void (^com
         return ((StartRefresh)objc_msgSend)(bridge, selector, requestIdentifier, completion);
     }
     completion([NSError errorWithDomain:@"SideStore.ShortcutRefreshBridge" code:1
-                              userInfo:@{NSLocalizedDescriptionKey: @"The built-in SideStore refresh bridge is missing. Reinstall the complete updated package. No refresh was started."}]);
+                              userInfo:@{NSLocalizedDescriptionKey: [[NSBundle bundleForClass:SideStoreClient.class] localizedStringForKey:@"The built-in SideStore refresh bridge is missing. Reinstall the complete updated package. No refresh was started." value:nil table:nil]}]);
     return nil;
 }
 

@@ -1,3 +1,4 @@
+#import "Localization.h"
 #import <Foundation/Foundation.h>
 #import <dlfcn.h>
 #import <objc/message.h>
@@ -21,7 +22,7 @@ NSDictionary* prepareGuestPlugInConfig(NSBundle* guestBundle, NSError** errorOut
     // path component so a malformed identifier cannot escape the subcontainer.
     NSString *component = [guestBundle.bundleIdentifier stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.alphanumericCharacterSet];
     if (component.length == 0) {
-        if (errorOut) *errorOut = LCGuestExtensionError(@"The extension has no bundle identifier");
+        if (errorOut) *errorOut = LCGuestExtensionError(@"The extension has no bundle identifier".localized);
         return nil;
     }
     NSURL *containerURL = [[guestExtensionsContainerURL URLByAppendingPathComponent:@"Extensions" isDirectory:YES] URLByAppendingPathComponent:component isDirectory:YES];
@@ -47,7 +48,7 @@ NSDictionary* prepareGuestPlugInConfig(NSBundle* guestBundle, NSError** errorOut
         }
     }
     if (error || bookmarks.count != 3) {
-        if (errorOut) *errorOut = error ?: LCGuestExtensionError(@"Unable to share the extension container");
+        if (errorOut) *errorOut = error ?: LCGuestExtensionError(@"Unable to share the extension container".localized);
         return nil;
     }
 

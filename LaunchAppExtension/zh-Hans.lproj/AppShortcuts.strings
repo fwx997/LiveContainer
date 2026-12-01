@@ -1,0 +1,7 @@
+"Set my SideInstaller location with ${applicationName}" = "用${applicationName}设置 SideInstaller 模拟位置";
+"Reset my SideInstaller location with ${applicationName}" = "用${applicationName}恢复 SideInstaller 的真实位置";
+"Stop my SideInstaller route with ${applicationName}" = "用${applicationName}停止 SideInstaller 路线";
+"Get my SideInstaller location with ${applicationName}" = "用${applicationName}获取 SideInstaller 模拟位置";
+"Refresh my SideInstaller apps with ${applicationName}" = "用${applicationName}续签 SideInstaller 应用";
+"Install an app in SideInstaller with ${applicationName}" = "用${applicationName}在 SideInstaller 中安装应用";
+"Connect SideInstaller VPN with ${applicationName}" = "用${applicationName}连接 SideInstaller 的 VPN";
