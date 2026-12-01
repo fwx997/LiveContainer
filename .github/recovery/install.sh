@@ -26,12 +26,12 @@ mkdir -p "$state/bin" "$state/recovery-work"
 state=$(CDPATH= cd -- "$state" && pwd)
 if ! mkdir "$state/recovery.lock" 2>/dev/null; then
   owner=$(cat "$state/recovery.lock/pid" 2>/dev/null || true)
-  case "$owner" in ''|*[!0-9]*) fail 'Another installation is preparing its lock. Retry shortly.' ;; esac
-  kill -0 "$owner" 2>/dev/null && fail 'Another installation is running.'
+  case "$owner" in ''|*[!0-9]*) fail '另一次安装正在初始化，请稍后重试。' ;; esac
+  kill -0 "$owner" 2>/dev/null && fail '另一次安装仍在进行。请在原终端退出后重试。'
   core_pid=$(cat "$state/recovery.lock/core.pid" 2>/dev/null || true)
-  case "$core_pid" in ''|*[!0-9]*) ;; *) kill -0 "$core_pid" 2>/dev/null && fail 'The previous signing process is still running.' ;; esac
+  case "$core_pid" in ''|*[!0-9]*) ;; *) kill -0 "$core_pid" 2>/dev/null && fail '上一次签名仍在进行，请在原终端退出后重试。' ;; esac
   rm -f "$state/recovery.lock/pid" "$state/recovery.lock/core.pid"
-  rmdir "$state/recovery.lock" || fail 'Cannot recover the previous installation lock.'
+  rmdir "$state/recovery.lock" || fail '无法释放上次安装的锁。'
   mkdir "$state/recovery.lock"
 fi
 lock_owned=1
@@ -41,13 +41,13 @@ for abandoned in "$state"/recovery-stage.*; do
   [ -f "$abandoned/.lc-recovery-stage" ] || continue
   rm -rf "$abandoned"
 done
-matches "$source_ipa" "$ipa_hash" || fail 'The local IPA is incomplete; the previous cache was kept.'
+matches "$source_ipa" "$ipa_hash" || fail '本地 IPA 校验失败，原缓存已保留。'
 stage=$(mktemp -d "$state/recovery-stage.XXXXXX")
 printf '%s\n' 'livecontainer-recovery-v1' > "$stage/.lc-recovery-stage"
 cp "$source_ipa" "$stage/LiveContainer+SideStore+SideInstaller.ipa"
-cp "$source_dir/assets/siboot-aarch64" "$stage/siboot-core" || fail 'The recovery ZIP has no complete installer.'
-matches "$stage/siboot-core" "$core_hash" || fail 'The embedded installer failed verification.'
-matches "$stage/LiveContainer+SideStore+SideInstaller.ipa" "$ipa_hash" || fail 'The cached IPA failed verification.'
+cp "$source_dir/assets/siboot-aarch64" "$stage/siboot-core" || fail '恢复 ZIP 缺少完整的 BariStore 安装器。'
+matches "$stage/siboot-core" "$core_hash" || fail 'BariStore 安装器校验失败。'
+matches "$stage/LiveContainer+SideStore+SideInstaller.ipa" "$ipa_hash" || fail 'IPA 缓存校验失败。'
 chmod 755 "$stage/siboot-core"
 cat > "$stage/runner.sh" <<'RUNNER'
 #!/bin/sh
@@ -78,17 +78,17 @@ elif mkdir "$state/recovery.lock" 2>/dev/null; then
   locked=1
 else
   owner=$(cat "$state/recovery.lock/pid" 2>/dev/null || true)
-  case "$owner" in ''|*[!0-9]*) echo 'Installation lock is being prepared; retry shortly.' >&2; exit 1 ;; esac
-  kill -0 "$owner" 2>/dev/null && { echo 'Another installation is running.' >&2; exit 1; }
+  case "$owner" in ''|*[!0-9]*) echo '安装正在初始化，请稍后重试。' >&2; exit 1 ;; esac
+  kill -0 "$owner" 2>/dev/null && { echo '另一次安装仍在进行。请在原终端退出后重试。' >&2; exit 1; }
   core_pid=$(cat "$state/recovery.lock/core.pid" 2>/dev/null || true)
-  case "$core_pid" in ''|*[!0-9]*) ;; *) kill -0 "$core_pid" 2>/dev/null && { echo 'The previous signing process is still running.' >&2; exit 1; } ;; esac
+  case "$core_pid" in ''|*[!0-9]*) ;; *) kill -0 "$core_pid" 2>/dev/null && { echo '上一次签名仍在进行，请在原终端退出后重试。' >&2; exit 1; } ;; esac
   rm -f "$state/recovery.lock/pid" "$state/recovery.lock/core.pid"
   rmdir "$state/recovery.lock"
   mkdir "$state/recovery.lock"
   locked=1
 fi
 if [ "$locked" = 1 ]; then printf '%s\n' "$$" > "$state/recovery.lock/pid"; fi
-(cd "$cache" && sha256sum -c SHA256SUMS) || { echo 'The cached installer or IPA is corrupt.' >&2; exit 1; }
+(cd "$cache" && sha256sum -c SHA256SUMS) || { echo 'BariStore 或 IPA 缓存已损坏。' >&2; exit 1; }
 mkdir -p "$state/recovery-work"
 # Only our own future signing workspace is managed here.
 for old in "$state"/recovery-work/sign.*; do
@@ -97,7 +97,8 @@ for old in "$state"/recovery-work/sign.*; do
 done
 work=$(mktemp -d "$state/recovery-work/sign.XXXXXX")
 export TMPDIR="$work"
-printf 'Installing locally: %s\n' '__BUILD__'
+export BARISTORE_MANAGED_RECOVERY=1
+printf '正在用 BariStore 安装三合一 %s\n' '__BUILD__'
 if [ -r /dev/tty ] && (: < /dev/tty) 2>/dev/null; then
   "$core" --home "$state" --ipa "$ipa" "$@" < /dev/tty &
 else
@@ -118,7 +119,7 @@ if [ -d "$old" ] && [ ! -e "$state/recovery-current" ]; then mv "$old" "$state/r
 if [ -e "$state/recovery-current" ]; then mv "$state/recovery-current" "$old"; fi
 if ! mv "$stage" "$state/recovery-current"; then
   [ ! -e "$old" ] || mv "$old" "$state/recovery-current"
-  fail 'Could not replace the recovery cache; the previous copy was restored.'
+  fail '替换恢复缓存失败，已还原原缓存。'
 fi
 stage=
 cat > "$state/bin/siboot.pending" <<'LAUNCHER'
@@ -132,8 +133,26 @@ chmod 755 "$state/bin/siboot.pending"
 mv -f "$state/bin/siboot.pending" "$state/bin/siboot"
 [ ! -e "$old" ] || rm -rf "$old"
 link_dir="${SIBOOT_LINK_DIR-/usr/local/bin}"
+cat > "$state/bin/baristore.pending" <<'BARISTORE'
+#!/bin/sh
+set -eu
+launcher=$(readlink -f "$0")
+state=$(CDPATH= cd -- "$(dirname -- "$launcher")/.." && pwd)
+cache="$state/recovery-current"
+if [ "${1:-}" = "--recover" ]; then shift; exec sh "$cache/runner.sh" "$@"; fi
+export BARISTORE_MANAGED_RECOVERY=1
+if [ "${1:-}" = "update" ]; then
+  echo '请通过三合一云端安装命令更新整套恢复包。'
+  exit 0
+fi
+(cd "$cache" && sha256sum -c SHA256SUMS >/dev/null) || { echo 'BariStore 缓存校验失败，请重新运行本地恢复脚本。' >&2; exit 1; }
+exec "$cache/siboot-core" "$@"
+BARISTORE
+chmod 755 "$state/bin/baristore.pending"
+mv -f "$state/bin/baristore.pending" "$state/bin/baristore"
+if [ -n "$link_dir" ]; then ln -sf "$state/bin/baristore" "$link_dir/baristore" 2>/dev/null || true; fi
 if [ -n "$link_dir" ]; then ln -sf "$state/bin/siboot" "$link_dir/siboot" 2>/dev/null || true; fi
-printf 'Local recovery cache ready: %s\n' "$build"
+printf 'BariStore 本地恢复缓存已就绪（%s）。\n' "$build"
 if [ "${SIBOOT_PREPARE_ONLY:-0}" = 1 ]; then exit 0; fi
 SIBOOT_RECOVERY_LOCK_PID="$$" sh "$state/bin/siboot" "$@" <&0 &
 child=$!
