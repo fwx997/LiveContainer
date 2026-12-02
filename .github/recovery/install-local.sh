@@ -50,7 +50,7 @@ while read -r checksum name extra; do
   esac
 done < "$work/SHA256SUMS"
 [ "$script_sum" = 1 ] && [ "$ipa_sum" = 1 ] && [ "$core_sum" = 1 ] || fail '恢复包的校验清单不完整。'
-unzip -p "$archive" siboot-local/assets/siboot-aarch64 > "$work/assets/siboot-aarch64" || fail '恢复 ZIP 缺少 BariStore 安装器。'
+unzip -p "$archive" siboot-local/assets/siboot-aarch64 > "$work/assets/siboot-aarch64" || fail '恢复 ZIP 缺少 siboot 安装器。'
 (cd "$work" && sha256sum -c SHA256SUMS) || fail '本地文件校验失败，原缓存已保留。'
 sh "$work/install.sh" "$@" <&0 &
 child=$!

@@ -60,12 +60,6 @@ class ThreeAppPackagingTests(unittest.TestCase):
             "SISavedPlaceQuery": {}, "SISideloadedAppQuery": {}}}))
         self.installer = self.root / "SideInstaller.ipa"
         self.recovery_binary = b"\x7fELF\x02\x01" + b"fixture recovery installer"
-        pin = patch("embed_sideinstaller.recovery_build", return_value={
-            "sha256": hashlib.sha256(self.recovery_binary).hexdigest(),
-            "source_commit": "1" * 40, "actions_run": 1,
-        })
-        pin.start()
-        self.addCleanup(pin.stop)
         with zipfile.ZipFile(self.installer, "w") as archive:
             base = "Payload/SideInstaller.app/"
             archive.writestr(base + "Info.plist", plistlib.dumps(self.guest_info))

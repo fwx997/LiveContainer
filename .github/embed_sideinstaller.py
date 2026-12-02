@@ -110,18 +110,6 @@ def synchronize_extension_versions(host, host_info):
         path.write_bytes(plistlib.dumps(info))
 
 
-def recovery_build():
-    import json
-    import re
-    path = Path(__file__).parent / "recovery/baristore-build.json"
-    pin = json.loads(path.read_text(encoding="utf-8"))
-    if (not re.fullmatch(r"[a-f0-9]{64}", pin.get("sha256", ""))
-            or not re.fullmatch(r"[a-f0-9]{40}", pin.get("source_commit", ""))
-            or not isinstance(pin.get("actions_run"), int) or pin["actions_run"] <= 0):
-        raise ValueError("The BariStore recovery build pin is invalid")
-    return pin
-
-
 def embed_recovery(archive, host, host_info):
     """Pin the external ZIP installer without installing its binary in the IPA."""
     prefix = "CertificateReuseBuild/"
@@ -138,8 +126,7 @@ def embed_recovery(archive, host, host_info):
     for name in ("install.sh", "install-local.sh"):
         source = Path(__file__).parent / "recovery" / name
         (destination / name).write_bytes(source.read_bytes().replace(b"\r\n", b"\n"))
-    installer = recovery_build()
-    host_info["LCRecoveryBootstrapSHA256"] = installer["sha256"]
+    host_info["LCRecoveryBootstrapSHA256"] = digest
     host_info["LCRecoveryFormatVersion"] = 2
 
 

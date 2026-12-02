@@ -58,8 +58,8 @@ matches "$source_ipa" "$ipa_hash" || fail '本地 IPA 校验失败，原缓存�
 stage=$(mktemp -d "$state/recovery-stage.XXXXXX")
 printf '%s\n' 'livecontainer-recovery-v1' > "$stage/.lc-recovery-stage"
 cp "$source_ipa" "$stage/LiveContainer+SideStore+SideInstaller.ipa"
-cp "$source_dir/assets/siboot-aarch64" "$stage/siboot-core" || fail '恢复 ZIP 缺少完整的 BariStore 安装器。'
-matches "$stage/siboot-core" "$core_hash" || fail 'BariStore 安装器校验失败。'
+cp "$source_dir/assets/siboot-aarch64" "$stage/siboot-core" || fail '恢复 ZIP 缺少完整的 siboot 安装器。'
+matches "$stage/siboot-core" "$core_hash" || fail 'siboot 安装器校验失败。'
 matches "$stage/LiveContainer+SideStore+SideInstaller.ipa" "$ipa_hash" || fail 'IPA 缓存校验失败。'
 chmod 755 "$stage/siboot-core"
 cat > "$stage/runner.sh" <<'RUNNER'
@@ -112,7 +112,7 @@ else
   locked=1
 fi
 if [ "$locked" = 1 ]; then printf '%s\n' "$$" > "$state/recovery.lock/pid"; fi
-(cd "$cache" && sha256sum -c SHA256SUMS) || { echo 'BariStore 或 IPA 缓存已损坏。' >&2; exit 1; }
+(cd "$cache" && sha256sum -c SHA256SUMS) || { echo 'siboot 或 IPA 缓存已损坏。' >&2; exit 1; }
 mkdir -p "$state/recovery-work"
 # Only our own future signing workspace is managed here.
 for old in "$state"/recovery-work/sign.*; do
@@ -121,8 +121,7 @@ for old in "$state"/recovery-work/sign.*; do
 done
 work=$(mktemp -d "$state/recovery-work/sign.XXXXXX")
 export TMPDIR="$work"
-export BARISTORE_MANAGED_RECOVERY=1
-printf '正在用 BariStore 安装三合一 %s\n' '__BUILD__'
+printf '正在用 siboot 安装三合一 %s\n' '__BUILD__'
 if [ -r /dev/tty ] && (: < /dev/tty) 2>/dev/null; then
   "$core" --home "$state" --ipa "$ipa" "$@" < /dev/tty &
 else
@@ -157,26 +156,16 @@ chmod 755 "$state/bin/siboot.pending"
 mv -f "$state/bin/siboot.pending" "$state/bin/siboot"
 [ ! -e "$old" ] || rm -rf "$old"
 link_dir="${SIBOOT_LINK_DIR-/usr/local/bin}"
-cat > "$state/bin/baristore.pending" <<'BARISTORE'
-#!/bin/sh
-set -eu
-launcher=$(readlink -f "$0")
-state=$(CDPATH= cd -- "$(dirname -- "$launcher")/.." && pwd)
-cache="$state/recovery-current"
-if [ "${1:-}" = "--recover" ]; then shift; exec sh "$cache/runner.sh" "$@"; fi
-export BARISTORE_MANAGED_RECOVERY=1
-if [ "${1:-}" = "update" ]; then
-  echo '请通过三合一云端安装命令更新整套恢复包。'
-  exit 0
+# Retire only the exact store launcher installed by the preceding recovery kit.
+previous_store="$state/bin/baristore"
+if matches "$previous_store" '98fa9b3e39fa906cf9e670a19142b8c656273458b71b2eae8b7105ca278a393b'; then
+  if [ -n "$link_dir" ] && [ -L "$link_dir/baristore" ] && [ "$(readlink -f "$link_dir/baristore")" = "$previous_store" ]; then
+    rm -f "$link_dir/baristore"
+  fi
+  rm -f "$previous_store"
 fi
-(cd "$cache" && sha256sum -c SHA256SUMS >/dev/null) || { echo 'BariStore 缓存校验失败，请重新运行本地恢复脚本。' >&2; exit 1; }
-exec "$cache/siboot-core" "$@"
-BARISTORE
-chmod 755 "$state/bin/baristore.pending"
-mv -f "$state/bin/baristore.pending" "$state/bin/baristore"
-if [ -n "$link_dir" ]; then ln -sf "$state/bin/baristore" "$link_dir/baristore" 2>/dev/null || true; fi
 if [ -n "$link_dir" ]; then ln -sf "$state/bin/siboot" "$link_dir/siboot" 2>/dev/null || true; fi
-printf 'BariStore 本地恢复缓存已就绪（%s）。\n' "$build"
+printf 'siboot 本地恢复缓存已就绪（%s）。\n' "$build"
 if [ "${SIBOOT_PREPARE_ONLY:-0}" = 1 ]; then exit 0; fi
 SIBOOT_RECOVERY_LOCK_PID="$$" sh "$state/bin/siboot" "$@" <&0 &
 child=$!
