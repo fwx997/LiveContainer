@@ -9,6 +9,13 @@ static NSUInteger backgroundCalls;
 static BOOL sceneRunning;
 static BOOL directAccepts;
 
+@interface LCNetworkAssistant : NSObject
++ (BOOL)handleCallback:(NSURL *)url;
+@end
+@implementation LCNetworkAssistant
++ (BOOL)handleCallback:(NSURL *)url { return [url.host isEqualToString:@"network-assistant"]; }
+@end
+
 @interface LCSharedUtils : NSObject
 + (BOOL)handleSideStoreCellularCallback:(NSURL*)url;
 @end
