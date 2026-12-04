@@ -129,7 +129,7 @@ def embed_recovery(archive, host, host_info):
     helper = Path(__file__).parent / "recovery" / "NetworkAssistant.shortcut"
     if not helper.read_bytes().startswith(b"AEA1"):
         raise ValueError("The bundled network helper must be a signed Shortcut")
-    (destination / helper.name).write_bytes(helper.read_bytes())
+    (destination / "三合一网络助手.shortcut").write_bytes(helper.read_bytes())
     host_info["LCRecoveryBootstrapSHA256"] = digest
     host_info["LCRecoveryFormatVersion"] = 2
 

@@ -1,6 +1,11 @@
 name: Network assistant native checks
 on:
   workflow_dispatch:
+    inputs:
+      sidestore_ref:
+        description: Exact SideStore source for native controls
+        type: string
+        default: ea586072469f81357023ac707f0e3185af482c6e
   push:
     branches: [codex/upstream-package-20261121]
     paths: [.github/workflows/network-assistant-checks.yml]
@@ -9,14 +14,24 @@ permissions:
 jobs:
   verify:
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Verify signed helper and native receipts
         run: python3 -m unittest discover -s .github/tests -p 'test_network_*.py' -v
+      - uses: actions/checkout@v4
+        with:
+          repository: fwx997/SideStore
+          ref: ${{ inputs.sidestore_ref || 'ea586072469f81357023ac707f0e3185af482c6e' }}
+          path: SideStore-preview
+      - name: Render native helper controls on iPhone and iPad
+        run: python3 .github/tests/render_network_assistant.py --sidestore SideStore-preview --output build/network-ui
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: network-assistant-inspection
-          path: build/network-assistant-inspection.plist
+          path: |
+            build/network-assistant-inspection.plist
+            build/network-ui/*.png
+            build/network-ui/*.json
           if-no-files-found: ignore

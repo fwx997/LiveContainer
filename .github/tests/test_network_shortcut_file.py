@@ -34,6 +34,11 @@ class NetworkShortcutFileTests(unittest.TestCase):
             subprocess.run(["aa", "extract", "-i", str(root / "payload.aar"), "-d", str(extracted)], check=True, timeout=30)
             actual = plistlib.loads((extracted / "Shortcut.wflow").read_bytes())
             expected = plistlib.loads((ROOT / ".github/recovery/NetworkAssistant.plist").read_bytes())
+            # Apple's signer derives the import name from the file, and writes
+            # these non-action metadata defaults. Every action remains exact.
+            expected.pop("WFWorkflowName")
+            expected.update(WFWorkflowClientVersion="1505.3", WFQuickActionSurfaces=[],
+                            WFWorkflowHasOutputFallback=False, WFWorkflowOutputContentItemClasses=[])
             if actual != expected:
                 output = ROOT / "build/network-assistant-inspection.plist"
                 output.parent.mkdir(parents=True, exist_ok=True)

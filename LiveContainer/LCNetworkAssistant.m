@@ -32,7 +32,7 @@ static NSString *const helperProtocol = @"lc-network-v1";
 }
 
 + (NSURL *)shortcutFileURL {
-    NSURL *file = [LCSharedUtils.hostAppBundle.bundleURL URLByAppendingPathComponent:@"Recovery/NetworkAssistant.shortcut"];
+    NSURL *file = [LCSharedUtils.hostAppBundle.bundleURL URLByAppendingPathComponent:@"Recovery/三合一网络助手.shortcut"];
     return [NSFileManager.defaultManager fileExistsAtPath:file.path] ? file : nil;
 }
 
