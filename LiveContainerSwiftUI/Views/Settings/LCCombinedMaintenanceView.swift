@@ -29,12 +29,6 @@ struct LCNetworkAssistantView: View {
                     set: { model.set("networkAssistantEnabled", $0) }))
                 Button(checking ? "正在检测…" : "检测已添加的助手") { check() }
                     .disabled(checking)
-            } footer: {
-                Text("Live、SideStore 和 SideInstaller 共用此设置。检测只检查助手版本，不改网络；已有助手直接使用，确实缺失时才提示添加。")
-            }
-            Section("使用方式") {
-                Text("快捷指令名为“三合一网络助手”，添加一次即可共用，Open Minis 也能调用。连接前按需要暂时关闭蜂窝或开启飞行模式，连接建立后由调用方恢复联网。")
-                Text("系统需要你确认添加快捷指令，首次执行可能需要授权。保持应用在前台；取消或检测超时可直接重试，不必重复添加。")
             }
             if let message = model.message {
                 Section { Text(message).foregroundStyle(.secondary) }
