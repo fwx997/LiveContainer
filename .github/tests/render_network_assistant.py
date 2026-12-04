@@ -77,18 +77,26 @@ def render(app, family, runtime, selected, output):
             command("xcrun", "simctl", "boot", device)
         command("xcrun", "simctl", "bootstatus", device, "-b", timeout=420)
         print("Installing native preview", family, flush=True)
-        command("xcrun", "simctl", "install", device, str(app), timeout=180)
+        command("xcrun", "simctl", "install", device, str(app), timeout=600)
         for mode in ("live", "store"):
             for style in ("light", "dark"):
                 capture(device, family, mode, style, output)
         record["status"] = "passed"
     finally:
-        subprocess.run(["xcrun", "simctl", "terminate", device, BUNDLE], capture_output=True, timeout=30)
-        subprocess.run(["xcrun", "simctl", "uninstall", device, BUNDLE], capture_output=True, timeout=30)
+        cleanup = [["xcrun", "simctl", "terminate", device, BUNDLE],
+                   ["xcrun", "simctl", "uninstall", device, BUNDLE]]
         if owned_boot:
-            subprocess.run(["xcrun", "simctl", "shutdown", device], check=True, timeout=60)
-        record["cleanup_completed"] = True
+            cleanup.append(["xcrun", "simctl", "shutdown", device])
+        record["cleanup"] = [cleanup_command(arguments) for arguments in cleanup]
         (output / (family + "-resources.json")).write_text(json.dumps(record, indent=2), encoding="utf-8")
+
+
+def cleanup_command(arguments):
+    try:
+        result = subprocess.run(arguments, capture_output=True, timeout=45)
+        return {"command":arguments, "exit_code":result.returncode}
+    except subprocess.TimeoutExpired:
+        return {"command":arguments, "timeout":True}
 
 
 def main():

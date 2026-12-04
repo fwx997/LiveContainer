@@ -5,7 +5,7 @@ on:
       sidestore_ref:
         description: Exact SideStore source for native controls
         type: string
-        default: ab0827f5161c18f46139d69e2cd7e7d21be39bed
+        default: 749a9ce99f865f424f562b9f4d0c8520f8313efe
   push:
     branches: [codex/upstream-package-20261121]
     paths: [.github/workflows/network-assistant-checks.yml]
@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: macos-26-intel
+    runs-on: xcode-27
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: fwx997/SideStore
-          ref: ${{ inputs.sidestore_ref || 'ab0827f5161c18f46139d69e2cd7e7d21be39bed' }}
+          ref: ${{ inputs.sidestore_ref || '749a9ce99f865f424f562b9f4d0c8520f8313efe' }}
           path: SideStore-preview
       - name: Render native helper controls on iPhone and iPad
         run: python3 .github/tests/render_network_assistant.py --sidestore SideStore-preview --output build/network-ui
