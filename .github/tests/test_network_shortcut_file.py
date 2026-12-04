@@ -27,8 +27,8 @@ class NetworkShortcutFileTests(unittest.TestCase):
             key = subprocess.run(["openssl", "pkey", "-pubin", "-outform", "DER"], input=public, capture_output=True, check=True, timeout=20).stdout
             self.assertIn(bytes.fromhex("06082a8648ce3d030107"), key)
             self.assertEqual(key[-65], 4)
-            (root / "public.raw").write_bytes(key[-65:])
-            subprocess.run(["aea", "decrypt", "-i", str(source), "-o", str(root / "payload.aar"), "-sign-pub", str(root / "public.raw")], check=True, timeout=30)
+            (root / "public.pem").write_bytes(public)
+            subprocess.run(["aea", "decrypt", "-i", str(source), "-o", str(root / "payload.aar"), "-sign-pub", str(root / "public.pem")], check=True, timeout=30)
             extracted = root / "extracted"
             extracted.mkdir()
             subprocess.run(["aa", "extract", "-i", str(root / "payload.aar"), "-d", str(extracted)], check=True, timeout=30)
