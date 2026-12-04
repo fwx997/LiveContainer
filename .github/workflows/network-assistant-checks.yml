@@ -1,6 +1,9 @@
 name: Network assistant native checks
 on:
   workflow_dispatch:
+  push:
+    branches: [codex/upstream-package-20261121]
+    paths: [.github/workflows/network-assistant-checks.yml]
 permissions:
   contents: read
 jobs:
