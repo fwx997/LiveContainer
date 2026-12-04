@@ -23,6 +23,22 @@ extension Color {
     static let settingsRowBackground = Color.white.opacity(0.15)
     static let settingsDivider = Color.white.opacity(0.15)
 }
+@MainActor final class ThemeManager: ObservableObject {
+    static let shared = ThemeManager()
+    let primaryColor = UIColor(red: 164 / 255, green: 5 / 255, blue: 250 / 255, alpha: 1)
+}
+extension UIColor {
+    static var settingsBackground: UIColor {
+        UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 99 / 255, green: 3 / 255, blue: 150 / 255, alpha: 1)
+                : UIColor(red: 115 / 255, green: 4 / 255, blue: 175 / 255, alpha: 1)
+        }
+    }
+}
+extension UINavigationBarAppearance {
+    func configureWithTintColor(_ color: UIColor) {}
+}
 
 // LIVE_PRODUCTION
 
@@ -33,11 +49,12 @@ struct StorePreview: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) { sharedNetworkAssistantSection }
-                .padding(.horizontal, 16).padding(.vertical, 24)
+                .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 32)
         }
-        .background(Color.black.ignoresSafeArea())
+        .background(Color(uiColor: .settingsBackground).ignoresSafeArea())
         .navigationTitle("个性化设置")
-        .navigationBarTitleDisplayMode(.inline)
+        .settingsAppearance(.branded)
+        .navigationBarTitleDisplayMode(.large)
     }
     // STORE_PRODUCTION
 }

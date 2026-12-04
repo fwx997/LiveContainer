@@ -22,7 +22,8 @@ def source(store):
     parts = [production_method(ss, signature) for signature in
              ("private var sharedNetworkAssistantSection:", "private func toggleRow(", "private var divider:")]
     harness = Path(__file__).with_name("NetworkAssistantPreview.swift").read_text(encoding="utf-8")
-    return harness.replace("// LIVE_PRODUCTION", view + "\n" + model).replace("// STORE_PRODUCTION", "\n".join(parts))
+    appearance = (store / "SideStore/Core/Theme/SettingsAppearance.swift").read_text(encoding="utf-8")
+    return harness.replace("// LIVE_PRODUCTION", view + "\n" + model).replace("// STORE_PRODUCTION", "\n".join(parts)) + "\n" + appearance
 
 
 def build(output, store):
