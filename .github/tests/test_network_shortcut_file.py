@@ -34,6 +34,13 @@ class NetworkShortcutFileTests(unittest.TestCase):
             subprocess.run(["aa", "extract", "-i", str(root / "payload.aar"), "-d", str(extracted)], check=True, timeout=30)
             actual = plistlib.loads((extracted / "Shortcut.wflow").read_bytes())
             expected = plistlib.loads((ROOT / ".github/recovery/NetworkAssistant.plist").read_bytes())
+            if actual != expected:
+                output = ROOT / "build/network-assistant-inspection.plist"
+                output.parent.mkdir(parents=True, exist_ok=True)
+                output.write_bytes(plistlib.dumps(actual))
+                for key in sorted(actual.keys() | expected.keys()):
+                    if actual.get(key) != expected.get(key):
+                        print("Changed signed field:", key, repr(actual.get(key)) if key != "WFWorkflowActions" else "action list", flush=True)
             self.assertEqual(actual, expected, "The signing service changed the helper contents")
 
 

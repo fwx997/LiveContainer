@@ -1,0 +1,19 @@
+name: Network assistant native checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify signed helper and native receipts
+        run: python3 -m unittest discover -s .github/tests -p 'test_network_*.py' -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: network-assistant-inspection
+          path: build/network-assistant-inspection.plist
+          if-no-files-found: ignore
