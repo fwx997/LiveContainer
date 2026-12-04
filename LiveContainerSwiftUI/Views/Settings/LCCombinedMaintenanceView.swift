@@ -17,6 +17,7 @@ struct LCCombinedMaintenanceView: View {
 }
 
 struct LCNetworkAssistantView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = LCCombinedSettingsModel()
     @State private var checking = false
 
@@ -41,6 +42,8 @@ struct LCNetworkAssistantView: View {
         }
         .navigationTitle("蜂窝网络助手")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear(perform: model.reload)
+        .onChange(of: scenePhase) { phase in if phase == .active { model.reload() } }
     }
 
     private func check() {
