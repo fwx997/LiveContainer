@@ -20,7 +20,8 @@ def source(store):
     model = "@MainActor\n" + production_method(live, "private final class LCCombinedSettingsModel:")
     ss = (store / "SideStore/Views/Settings/Advanced/UserCustomizations/UserCustomizationsView.swift").read_text(encoding="utf-8")
     parts = [production_method(ss, signature) for signature in
-             ("private var sharedNetworkAssistantSection:", "private func toggleRow(", "private var divider:")]
+             ("private var sharedNetworkAssistantSection:", "private func checkNetworkAssistant(",
+              "private func toggleRow(", "private var divider:")]
     harness = Path(__file__).with_name("NetworkAssistantPreview.swift").read_text(encoding="utf-8")
     appearance = (store / "SideStore/Core/Theme/SettingsAppearance.swift").read_text(encoding="utf-8")
     return harness.replace("// LIVE_PRODUCTION", view + "\n" + model).replace("// STORE_PRODUCTION", "\n".join(parts)) + "\n" + appearance
@@ -71,9 +72,11 @@ def render(app, family, runtime, selected, output):
     record = {"family":family, "device":device, "runtime":runtime, "started_at":datetime.now(timezone.utc).isoformat(),
               "port":None, "stop_method":"terminate/uninstall preview; shutdown task-booted simulator"}
     try:
+        print("Starting simulator", family, runtime, selected["name"], flush=True)
         if owned_boot:
             command("xcrun", "simctl", "boot", device)
         command("xcrun", "simctl", "bootstatus", device, "-b", timeout=420)
+        print("Installing native preview", family, flush=True)
         command("xcrun", "simctl", "install", device, str(app), timeout=180)
         for mode in ("live", "store"):
             for style in ("light", "dark"):
@@ -96,8 +99,14 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     app = build(output, args.sidestore)
-    for family, runtime, selected in simulator_models():
-        render(app, family, runtime, selected, output)
+    already_open = subprocess.run(["pgrep", "-x", "Simulator"], capture_output=True).returncode == 0
+    subprocess.run(["open", "-a", "Simulator"], check=True, timeout=30)
+    try:
+        for family, runtime, selected in simulator_models():
+            render(app, family, runtime, selected, output)
+    finally:
+        if not already_open:
+            subprocess.run(["osascript", "-e", 'tell application "Simulator" to quit'], check=True, timeout=30)
 
 
 if __name__ == "__main__":
