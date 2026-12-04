@@ -10,12 +10,14 @@
 + (NSDictionary<NSString *, id> *)configuration {
     NSString *source = [LCSharedUtils.hostAppBundle objectForInfoDictionaryKey:@"LCCombinedSourceURL"] ?: @"";
     NSMutableDictionary *values = [@{@"autoOpen": @YES, @"destination": @"localDevVPN",
-        @"shortcutName": @"打开 VPN", @"customURL": @"", @"updateSource": source} mutableCopy];
+        @"shortcutName": @"打开 VPN", @"customURL": @"", @"updateSource": source,
+        @"networkAssistantEnabled": @YES} mutableCopy];
     NSURL *url = self.settingsURL;
     NSDictionary *saved = url ? [NSDictionary dictionaryWithContentsOfURL:url] : nil;
     for (NSString *key in values.allKeys) {
         id value = saved[key];
-        BOOL valid = [key isEqualToString:@"autoOpen"] ? [value isKindOfClass:NSNumber.class] : [value isKindOfClass:NSString.class];
+        BOOL boolean = [@[@"autoOpen", @"networkAssistantEnabled"] containsObject:key];
+        BOOL valid = boolean ? [value isKindOfClass:NSNumber.class] : [value isKindOfClass:NSString.class];
         if (valid) values[key] = value;
     }
     return values;
@@ -51,7 +53,8 @@
     NSMutableDictionary *values = [self.configuration mutableCopy];
     for (NSString *key in changes) {
         id value = changes[key];
-        BOOL valid = [key isEqualToString:@"autoOpen"] ? [value isKindOfClass:NSNumber.class] : [value isKindOfClass:NSString.class];
+        BOOL boolean = [@[@"autoOpen", @"networkAssistantEnabled"] containsObject:key];
+        BOOL valid = boolean ? [value isKindOfClass:NSNumber.class] : [value isKindOfClass:NSString.class];
         if (!values[key] || !valid) return [self fail:@"设置内容无效。" error:error];
         values[key] = value;
     }

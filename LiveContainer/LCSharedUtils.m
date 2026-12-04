@@ -46,6 +46,8 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
 }
 
 + (BOOL)handleSideStoreCellularCallback:(NSURL*)url {
+    if ([url.scheme.lowercaseString isEqualToString:lcAppUrlScheme.lowercaseString] &&
+        [LCNetworkAssistant handleCallback:url]) return YES;
     if (![url.scheme.lowercaseString isEqualToString:lcAppUrlScheme.lowercaseString] ||
         ![url.host.lowercaseString isEqualToString:@"cellular-refresh"]) {
         return NO;

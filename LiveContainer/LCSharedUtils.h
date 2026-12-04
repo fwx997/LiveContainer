@@ -34,6 +34,14 @@
 + (NSURL * _Nullable)vpnLaunchURLWithCallbackScheme:(NSString * _Nonnull)scheme NS_SWIFT_NAME(vpnLaunchURL(callbackScheme:));
 @end
 
+@interface LCNetworkAssistant : NSObject
++ (BOOL)enabled;
++ (void)run:(NSString * _Nonnull)operation completion:(void (^ _Nonnull)(NSString * _Nonnull status, NSString * _Nullable message))completion;
++ (BOOL)handleCallback:(NSURL * _Nonnull)url;
++ (void)offerInstallation;
++ (NSURL * _Nullable)shortcutFileURL;
+@end
+
 // Recovery files live in the host's shared container, including during self update.
 @interface LCRecoveryBackup : NSObject
 + (NSDictionary<NSString *, id> * _Nonnull)status NS_SWIFT_NAME(status());

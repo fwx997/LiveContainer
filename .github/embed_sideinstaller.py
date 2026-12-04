@@ -126,6 +126,10 @@ def embed_recovery(archive, host, host_info):
     for name in ("install.sh", "install-local.sh"):
         source = Path(__file__).parent / "recovery" / name
         (destination / name).write_bytes(source.read_bytes().replace(b"\r\n", b"\n"))
+    helper = Path(__file__).parent / "recovery" / "NetworkAssistant.shortcut"
+    if not helper.read_bytes().startswith(b"AEA1"):
+        raise ValueError("The bundled network helper must be a signed Shortcut")
+    (destination / helper.name).write_bytes(helper.read_bytes())
     host_info["LCRecoveryBootstrapSHA256"] = digest
     host_info["LCRecoveryFormatVersion"] = 2
 
