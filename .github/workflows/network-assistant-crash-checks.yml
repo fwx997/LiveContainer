@@ -1,0 +1,40 @@
+name: Network assistant launch lifecycle
+on:
+  workflow_dispatch:
+    inputs:
+      sidestore_ref:
+        description: Exact SideStore bridge tests revision
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+      - uses: actions/checkout@v4
+        with:
+          repository: fwx997/SideStore
+          ref: ${{ inputs.sidestore_ref }}
+          path: SideStore-checks
+      - name: Reproduce the published helper launch lifecycle
+        run: |
+          mkdir -p build
+          git show 283cab54ead0589f74eb3e31cc35964b56323614:LiveContainer/LCNetworkAssistant.m > build/NetworkAssistant-before.m
+          python3 .github/tests/test_network_assistant_lifecycle.py --inspect-baseline build/NetworkAssistant-before.m
+      - name: Check current host lifetime and native callback ABI
+        run: |
+          python3 -m unittest discover -s .github/tests -p 'test_network_*.py' -v
+          python3 SideStore-checks/scripts/tests/test_network_assistant_bridge.py -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: network-assistant-crash-diagnostics
+          path: |
+            build/network-assistant-baseline.json
+            build/network-assistant-inspection.plist
+          if-no-files-found: error

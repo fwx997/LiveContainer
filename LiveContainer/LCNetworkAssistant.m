@@ -4,10 +4,10 @@
 // A receipt in the app group reaches the original process even when a companion
 // is running in LiveProcess. No callback starts another app or operation.
 @interface LCNetworkAssistantRequest : NSObject
-@property(nonatomic) NSURL *file;
-@property(nonatomic) NSDate *deadline;
+@property(nonatomic, strong) NSURL *file;
+@property(nonatomic, strong) NSDate *deadline;
 @property(nonatomic, copy) void (^completion)(NSString *, NSString *);
-@property(nonatomic) dispatch_source_t timer;
+@property(nonatomic, strong) dispatch_source_t timer;
 @end
 @implementation LCNetworkAssistantRequest
 @end
