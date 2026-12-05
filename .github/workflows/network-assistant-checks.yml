@@ -14,6 +14,9 @@ on:
         description: Exact SideStore source for native controls
         type: string
         default: 749a9ce99f865f424f562b9f4d0c8520f8313efe
+      sideinstaller_ref:
+        description: Exact SideInstaller source for native bridge checks
+        type: string
   push:
     branches: [codex/upstream-package-20261121]
     paths: [.github/workflows/network-assistant-checks.yml]
@@ -26,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 8
+          fetch-depth: 16
       - name: Inspect the published helper launch lifecycle
         if: ${{ inputs.bridge_checks }}
         run: |
@@ -41,9 +44,19 @@ jobs:
           repository: fwx997/SideStore
           ref: ${{ inputs.sidestore_ref || '749a9ce99f865f424f562b9f4d0c8520f8313efe' }}
           path: SideStore-preview
+      - uses: actions/checkout@v4
+        if: ${{ inputs.bridge_checks && inputs.sideinstaller_ref != '' }}
+        with:
+          repository: fwx997/SideInstaller
+          ref: ${{ inputs.sideinstaller_ref }}
+          path: SideInstaller-preview
       - name: Verify native asynchronous bridge
         if: ${{ inputs.bridge_checks }}
-        run: python3 SideStore-preview/scripts/tests/test_network_assistant_bridge.py -v
+        env:
+          SIDEINSTALLER_SOURCE: ${{ inputs.sideinstaller_ref != '' && 'SideInstaller-preview' || '' }}
+        run: |
+          python3 SideStore-preview/scripts/tests/test_network_assistant_bridge.py -v
+          python3 SideStore-preview/scripts/tests/test_combined_recovery_async_bridge.py -v
       - name: Render native helper controls on iPhone and iPad
         if: ${{ !inputs.signature_only }}
         run: python3 .github/tests/render_network_assistant.py --sidestore SideStore-preview --output build/network-ui
