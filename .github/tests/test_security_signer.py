@@ -14,6 +14,7 @@ SOURCE = ROOT / "LiveContainerSwiftUI/codesign"
 PROGRAM = r'''
 #import <Foundation/Foundation.h>
 #import "CodeSigner.h"
+#import "LiveContainerSwiftUI-Swift.h"
 int main(int argc, char **argv) { @autoreleasepool {
     NSCAssert(argc == 5, @"fixture arguments");
     NSData *p12 = [NSData dataWithContentsOfFile:@(argv[1])];
@@ -23,7 +24,10 @@ int main(int argc, char **argv) { @autoreleasepool {
     NSCAssert(certificate && !error, @"Certificate import failed: %@", error);
     NSCAssert([certificate.organizationalUnit isEqualToString:@"TEAMTEST01"], @"Wrong team");
     NSCAssert(certificate.notValidAfter.timeIntervalSinceNow > 0, @"Wrong expiry");
-    NSCAssert(![LCCertWrapper certificateWithPKCS12Data:p12 password:@"wrong-password" error:&error], @"Wrong password accepted");
+    NSCAssert(![LCPKCS12Parser identityWithData:p12 password:@"wrong-password" error:&error], @"Wrong password accepted");
+    if (!password.length) {
+        NSCAssert([LCCertWrapper certificateWithPKCS12Data:p12 password:@"store-password" error:nil], @"Empty-password store fallback failed");
+    }
     NSCAssert(![LCCertWrapper certificateWithPKCS12Data:[NSData data] password:password error:&error], @"Empty file accepted");
     NSURL *file = [NSURL fileURLWithPath:@(argv[3])];
     NSData *entitlements = [NSData dataWithContentsOfFile:@(argv[4])];
@@ -105,7 +109,9 @@ class SecuritySignerTests(unittest.TestCase):
                     key, cert, p12 = [work / (label + suffix) for suffix in (".key", ".crt", ".p12")]
                     options = ["-pkeyopt", "ec_paramgen_curve:P-256"] if kind == "ec" else []
                     run(openssl, "req", "-x509", "-newkey", kind, *options, "-nodes", "-keyout", key,
-                        "-out", cert, "-days", "1", "-subj", "/CN=Unit Test/OU=TEAMTEST01")
+                        "-out", cert, "-days", "1", "-subj", "/CN=Unit Test/OU=TEAMTEST01",
+                        "-addext", "basicConstraints=critical,CA:FALSE", "-addext", "keyUsage=critical,digitalSignature",
+                        "-addext", "extendedKeyUsage=codeSigning")
                     run(openssl, "pkcs12", "-export", "-inkey", key, "-in", cert, "-out", p12,
                         "-passout", "pass:" + password, *extra)
                     target = work / (label + ".dylib")
