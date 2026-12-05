@@ -1,0 +1,18 @@
+#include 'actions/web'
+#include 'actions/device'
+const dictionary = getDictionary(ShortcutInput)
+const operation = getValue(dictionary, "operation")
+if operation.text == "check" {
+    setAirplaneMode(true)
+    setWifi(false)
+    setCellularData(true)
+    const result = text("lc-network-v1:check")
+    const callback = getValue(dictionary, "callback")
+    const returnURL = url("minis://")
+    openURL(returnURL)
+    wait(1)
+    const receipt = url("{callback.text}?result=lc-network-v1%3Acheck")
+    downloadURL(receipt)
+    output(result)
+}
+alert("助手已添加", "三合一网络助手")
