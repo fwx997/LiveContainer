@@ -1,0 +1,16 @@
+name: Native Security signing checks
+on:
+  push:
+    branches: [codex/upstream-package-20261121]
+    paths: [.github/workflows/security-signing-checks.yml, .github/tests/test_security_signer.py]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify current and legacy PKCS12 and real signing
+        run: python3 .github/tests/test_security_signer.py -v
