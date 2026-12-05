@@ -62,10 +62,10 @@ def build_harness(work):
     shim = work / "Identity.h"
     shim.write_text("#import <Security/Security.h>\nSecIdentityRef _Nullable SecIdentityCreate("
                     "CFAllocatorRef _Nullable, SecCertificateRef _Nonnull, SecKeyRef _Nonnull) CF_RETURNS_RETAINED;\n")
-    run("xcrun", "swiftc", "-parse-as-library", "-emit-library", "-emit-module", "-module-name", "LiveContainerSwiftUI",
+    run("xcrun", "swiftc", "-parse-as-library", "-emit-library", "-static", "-emit-module", "-module-name", "LiveContainerSwiftUI",
         "-emit-objc-header-path", work / "LiveContainerSwiftUI-Swift.h", "-import-objc-header", shim,
         SOURCE / "PKCS12Parser.swift", SOURCE / "PKCS12Crypto.swift", "-I", work, "-L", work, "-lSwiftASN1",
-        "-o", work / "libLCParser.dylib", cwd=work)
+        "-o", work / "libLCParser.a", cwd=work)
     app = work / "SignerCheck.app/Contents"
     (app / "MacOS").mkdir(parents=True)
     (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": "check",
@@ -73,9 +73,13 @@ def build_harness(work):
     main = work / "main.m"
     main.write_text(PROGRAM)
     binary = app / "MacOS/check"
-    run("xcrun", "clang", "-fobjc-arc", "-fblocks", "-framework", "Foundation", "-framework", "Security",
-        "-I", SOURCE, "-I", work, SOURCE / "CodeSigner.m", main, "-L", work, "-lLCParser",
-        "-Wl,-rpath," + str(work), "-o", binary)
+    objects = []
+    for index, source in enumerate([SOURCE / "CodeSigner.m", main]):
+        obj = work / f"signer-{index}.o"
+        run("xcrun", "clang", "-fobjc-arc", "-fblocks", "-I", SOURCE, "-I", work, "-c", source, "-o", obj)
+        objects.append(obj)
+    run("xcrun", "swiftc", *objects, "-L", work, "-lLCParser", "-lSwiftASN1",
+        "-framework", "Foundation", "-framework", "Security", "-o", binary)
     return binary
 
 
