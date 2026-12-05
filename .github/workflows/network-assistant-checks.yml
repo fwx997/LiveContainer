@@ -2,6 +2,10 @@ name: Network assistant native checks
 on:
   workflow_dispatch:
     inputs:
+      bridge_checks:
+        description: Compare published lifetime and execute the native SideStore bridge
+        type: boolean
+        default: false
       signature_only:
         description: Verify the signed helper without rendering unchanged native screens
         type: boolean
@@ -21,14 +25,25 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+      - name: Inspect the published helper launch lifecycle
+        if: ${{ inputs.bridge_checks }}
+        run: |
+          mkdir -p build
+          git show 283cab54ead0589f74eb3e31cc35964b56323614:LiveContainer/LCNetworkAssistant.m > build/NetworkAssistant-before.m
+          python3 .github/tests/test_network_assistant_lifecycle.py --inspect-baseline build/NetworkAssistant-before.m
       - name: Verify signed helper and native receipts
         run: python3 -m unittest discover -s .github/tests -p 'test_network_*.py' -v
       - uses: actions/checkout@v4
-        if: ${{ !inputs.signature_only }}
+        if: ${{ !inputs.signature_only || inputs.bridge_checks }}
         with:
           repository: fwx997/SideStore
           ref: ${{ inputs.sidestore_ref || '749a9ce99f865f424f562b9f4d0c8520f8313efe' }}
           path: SideStore-preview
+      - name: Verify native asynchronous bridge
+        if: ${{ inputs.bridge_checks }}
+        run: python3 SideStore-preview/scripts/tests/test_network_assistant_bridge.py -v
       - name: Render native helper controls on iPhone and iPad
         if: ${{ !inputs.signature_only }}
         run: python3 .github/tests/render_network_assistant.py --sidestore SideStore-preview --output build/network-ui
@@ -38,6 +53,7 @@ jobs:
           name: network-assistant-inspection
           path: |
             build/network-assistant-inspection.plist
+            build/network-assistant-baseline.json
             build/network-ui/*.png
             build/network-ui/*.json
           if-no-files-found: ignore
