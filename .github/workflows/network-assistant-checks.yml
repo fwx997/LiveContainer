@@ -2,6 +2,10 @@ name: Network assistant native checks
 on:
   workflow_dispatch:
     inputs:
+      signature_only:
+        description: Verify the signed helper without rendering unchanged native screens
+        type: boolean
+        default: false
       sidestore_ref:
         description: Exact SideStore source for native controls
         type: string
@@ -20,11 +24,13 @@ jobs:
       - name: Verify signed helper and native receipts
         run: python3 -m unittest discover -s .github/tests -p 'test_network_*.py' -v
       - uses: actions/checkout@v4
+        if: ${{ !inputs.signature_only }}
         with:
           repository: fwx997/SideStore
           ref: ${{ inputs.sidestore_ref || '749a9ce99f865f424f562b9f4d0c8520f8313efe' }}
           path: SideStore-preview
       - name: Render native helper controls on iPhone and iPad
+        if: ${{ !inputs.signature_only }}
         run: python3 .github/tests/render_network_assistant.py --sidestore SideStore-preview --output build/network-ui
       - uses: actions/upload-artifact@v4
         if: always()

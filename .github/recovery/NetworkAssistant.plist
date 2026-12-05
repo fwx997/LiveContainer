@@ -92,6 +92,15 @@
 							<string>0CE553C9-E286-5127-873E-58345ECE5BC6</string>
 							<key>OutputName</key>
 							<string>结果</string>
+							<key>Aggrandizements</key>
+							<array>
+								<dict>
+									<key>Type</key>
+									<string>WFCoercionVariableAggrandizement</string>
+									<key>CoercionItemClass</key>
+									<string>WFStringContentItem</string>
+								</dict>
+							</array>
 						</dict>
 						<key>WFSerializationType</key>
 						<string>WFTextTokenAttachment</string>
@@ -166,6 +175,15 @@
 							<string>3C3F455C-A5FF-5EEF-9A5F-7CB1DE6BDC42</string>
 							<key>OutputName</key>
 							<string>结果</string>
+							<key>Aggrandizements</key>
+							<array>
+								<dict>
+									<key>Type</key>
+									<string>WFCoercionVariableAggrandizement</string>
+									<key>CoercionItemClass</key>
+									<string>WFStringContentItem</string>
+								</dict>
+							</array>
 						</dict>
 						<key>WFSerializationType</key>
 						<string>WFTextTokenAttachment</string>
@@ -241,6 +259,15 @@
 								<string>3C3F455C-A5FF-5EEF-9A5F-7CB1DE6BDC42</string>
 								<key>OutputName</key>
 								<string>结果</string>
+								<key>Aggrandizements</key>
+								<array>
+									<dict>
+										<key>Type</key>
+										<string>WFCoercionVariableAggrandizement</string>
+										<key>CoercionItemClass</key>
+										<string>WFStringContentItem</string>
+									</dict>
+								</array>
 							</dict>
 						</dict>
 					</dict>
@@ -348,6 +375,15 @@
 							<string>0CE553C9-E286-5127-873E-58345ECE5BC6</string>
 							<key>OutputName</key>
 							<string>结果</string>
+							<key>Aggrandizements</key>
+							<array>
+								<dict>
+									<key>Type</key>
+									<string>WFCoercionVariableAggrandizement</string>
+									<key>CoercionItemClass</key>
+									<string>WFStringContentItem</string>
+								</dict>
+							</array>
 						</dict>
 						<key>WFSerializationType</key>
 						<string>WFTextTokenAttachment</string>
@@ -448,6 +484,15 @@
 							<string>6D12F3D7-11AD-5578-A6FF-2E60A17B3387</string>
 							<key>OutputName</key>
 							<string>结果</string>
+							<key>Aggrandizements</key>
+							<array>
+								<dict>
+									<key>Type</key>
+									<string>WFCoercionVariableAggrandizement</string>
+									<key>CoercionItemClass</key>
+									<string>WFStringContentItem</string>
+								</dict>
+							</array>
 						</dict>
 						<key>WFSerializationType</key>
 						<string>WFTextTokenAttachment</string>
@@ -523,6 +568,15 @@
 								<string>6D12F3D7-11AD-5578-A6FF-2E60A17B3387</string>
 								<key>OutputName</key>
 								<string>结果</string>
+								<key>Aggrandizements</key>
+								<array>
+									<dict>
+										<key>Type</key>
+										<string>WFCoercionVariableAggrandizement</string>
+										<key>CoercionItemClass</key>
+										<string>WFStringContentItem</string>
+									</dict>
+								</array>
 							</dict>
 						</dict>
 					</dict>
@@ -630,6 +684,15 @@
 							<string>0CE553C9-E286-5127-873E-58345ECE5BC6</string>
 							<key>OutputName</key>
 							<string>结果</string>
+							<key>Aggrandizements</key>
+							<array>
+								<dict>
+									<key>Type</key>
+									<string>WFCoercionVariableAggrandizement</string>
+									<key>CoercionItemClass</key>
+									<string>WFStringContentItem</string>
+								</dict>
+							</array>
 						</dict>
 						<key>WFSerializationType</key>
 						<string>WFTextTokenAttachment</string>
@@ -717,6 +780,15 @@
 							<string>C30C0F33-66EE-5938-9D4E-029F17D34BD9</string>
 							<key>OutputName</key>
 							<string>结果</string>
+							<key>Aggrandizements</key>
+							<array>
+								<dict>
+									<key>Type</key>
+									<string>WFCoercionVariableAggrandizement</string>
+									<key>CoercionItemClass</key>
+									<string>WFStringContentItem</string>
+								</dict>
+							</array>
 						</dict>
 						<key>WFSerializationType</key>
 						<string>WFTextTokenAttachment</string>
@@ -792,6 +864,15 @@
 								<string>C30C0F33-66EE-5938-9D4E-029F17D34BD9</string>
 								<key>OutputName</key>
 								<string>结果</string>
+								<key>Aggrandizements</key>
+								<array>
+									<dict>
+										<key>Type</key>
+										<string>WFCoercionVariableAggrandizement</string>
+										<key>CoercionItemClass</key>
+										<string>WFStringContentItem</string>
+									</dict>
+								</array>
 							</dict>
 						</dict>
 					</dict>
@@ -899,6 +980,15 @@
 							<string>0CE553C9-E286-5127-873E-58345ECE5BC6</string>
 							<key>OutputName</key>
 							<string>结果</string>
+							<key>Aggrandizements</key>
+							<array>
+								<dict>
+									<key>Type</key>
+									<string>WFCoercionVariableAggrandizement</string>
+									<key>CoercionItemClass</key>
+									<string>WFStringContentItem</string>
+								</dict>
+							</array>
 						</dict>
 						<key>WFSerializationType</key>
 						<string>WFTextTokenAttachment</string>
@@ -986,6 +1076,15 @@
 							<string>30A1C582-A352-53F2-8222-AF29FDEA30D2</string>
 							<key>OutputName</key>
 							<string>结果</string>
+							<key>Aggrandizements</key>
+							<array>
+								<dict>
+									<key>Type</key>
+									<string>WFCoercionVariableAggrandizement</string>
+									<key>CoercionItemClass</key>
+									<string>WFStringContentItem</string>
+								</dict>
+							</array>
 						</dict>
 						<key>WFSerializationType</key>
 						<string>WFTextTokenAttachment</string>
@@ -1061,6 +1160,15 @@
 								<string>30A1C582-A352-53F2-8222-AF29FDEA30D2</string>
 								<key>OutputName</key>
 								<string>结果</string>
+								<key>Aggrandizements</key>
+								<array>
+									<dict>
+										<key>Type</key>
+										<string>WFCoercionVariableAggrandizement</string>
+										<key>CoercionItemClass</key>
+										<string>WFStringContentItem</string>
+									</dict>
+								</array>
 							</dict>
 						</dict>
 					</dict>
@@ -1168,6 +1276,15 @@
 							<string>0CE553C9-E286-5127-873E-58345ECE5BC6</string>
 							<key>OutputName</key>
 							<string>结果</string>
+							<key>Aggrandizements</key>
+							<array>
+								<dict>
+									<key>Type</key>
+									<string>WFCoercionVariableAggrandizement</string>
+									<key>CoercionItemClass</key>
+									<string>WFStringContentItem</string>
+								</dict>
+							</array>
 						</dict>
 						<key>WFSerializationType</key>
 						<string>WFTextTokenAttachment</string>
@@ -1255,6 +1372,15 @@
 							<string>C561CC23-65B6-50EC-8C46-BCA969D75E25</string>
 							<key>OutputName</key>
 							<string>结果</string>
+							<key>Aggrandizements</key>
+							<array>
+								<dict>
+									<key>Type</key>
+									<string>WFCoercionVariableAggrandizement</string>
+									<key>CoercionItemClass</key>
+									<string>WFStringContentItem</string>
+								</dict>
+							</array>
 						</dict>
 						<key>WFSerializationType</key>
 						<string>WFTextTokenAttachment</string>
@@ -1330,6 +1456,15 @@
 								<string>C561CC23-65B6-50EC-8C46-BCA969D75E25</string>
 								<key>OutputName</key>
 								<string>结果</string>
+								<key>Aggrandizements</key>
+								<array>
+									<dict>
+										<key>Type</key>
+										<string>WFCoercionVariableAggrandizement</string>
+										<key>CoercionItemClass</key>
+										<string>WFStringContentItem</string>
+									</dict>
+								</array>
 							</dict>
 						</dict>
 					</dict>
