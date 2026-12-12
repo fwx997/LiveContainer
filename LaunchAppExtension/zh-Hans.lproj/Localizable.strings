@@ -65,7 +65,7 @@
 "SI · Install IPA" = "SI · 安装 IPA";
 "SI · Install IPA from URL" = "SI · 通过 URL 安装 IPA";
 "SI · Install Pairing File into Apps" = "SI · 为应用安装配对文件";
-"SI · Is LocalDevVPN Connected" = "SI · 检查 LocalDevVPN 是否连接";
+"SI · Is Loopback On" = "SI · 检查回环连接";
 "SI · Is Location Spoofed" = "SI · 检查是否正在模拟位置";
 "SI · Play GPX Route" = "SI · 播放 GPX 路线";
 "SI · Refresh All Apps" = "SI · 续签所有应用";

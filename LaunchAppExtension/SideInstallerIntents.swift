@@ -278,7 +278,7 @@ struct SIInstallIPAFromURLIntent: AppIntent {
 
 @available(iOS 17.4, *)
 struct SIIsTunnelConnectedIntent: AppIntent {
-    static let title: LocalizedStringResource = "SI · Is LocalDevVPN Connected"
+    static let title: LocalizedStringResource = "SI · Is Loopback On"
     static let description = IntentDescription("Reports whether SideInstaller can see the LocalDevVPN tunnel.", categoryName: "SideInstaller · Device")
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Bool> {
         let response = try await SIShortcutClient.perform(action: "IsTunnelConnectedIntent", parameters: [:])
