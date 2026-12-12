@@ -35,6 +35,9 @@ import Foundation
     var autoStartVPN = true
     var localDevVPNInstalled = true
     var vpnConnected = false
+    struct ProbeFailure { let logText: String }
+    var probeFailure: ProbeFailure?
+    func wireGuardProblem() async -> ProbeFailure? { probeFailure }
     var lastVPNStartAttempt: Date?
     func startLocalDevVPN() async -> Bool { fatalError("The host's target must be used") }
     func log(_ text: String) {}
@@ -106,6 +109,12 @@ let foregroundResult = await engine.tunnelUp()
 precondition(foregroundResult && UIApplication.shared.opens == 1)
 let connectedResult = await engine.tunnelUp()
 precondition(connectedResult && UIApplication.shared.opens == 1)
+engine.probeFailure = .init(logText: "Loopback not responding")
+let unavailable = await engine.tunnelUp()
+precondition(!unavailable && UIApplication.shared.opens == 1)
+engine.probeFailure = nil
+let restored = await engine.tunnelUp()
+precondition(restored && UIApplication.shared.opens == 1)
 print("Shared defaults, both embedded clients, all VPN targets, update source and catalog checks passed")
 func XCTUnwrap<T>(_ value: T?) throws -> T {
     guard let value else { throw NSError(domain: "fixture", code: 1) }
