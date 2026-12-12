@@ -20,6 +20,8 @@
 | 当前常用交付入口 | `LiveContainer+SideStore+SideInstaller_zh.ipa`、`LiveContainer-triple-local.zip`、`install-local.sh`，文件名固定 |
 | 发布与设备验证 | 本地、腾讯云及海外同步；未更新公开 GitHub Release；设备安装、续签及 VPN 跳转待真机验收 |
 
+`.121` 的 `native_inputs` 已指向本版的 `SideInstaller-source.ipa` 和 `artifacts/native-inputs/20261212.121/SideStore.ipa`。a-Shell 组件直接取自本版完整 ZIP。`.120` 只标识原生编译来源，不再需要它的构建文件或收据来提取组件。后续仅更新安装核心时，使用 `.github/native_inputs.py` 校验并登记新版本的独立输入。
+
 整理文档或忽略规则产生的提交不改变安装包内的编译提交。恢复时分别核对源码 HEAD、实际 IPA 元数据和交付收据。
 
 `artifacts/three-app-latest.json` 记录当前交付。`20261212.121` 的 IPA 为 30,124,280 字节，SHA-256 `fba1771c1fdf01e1135d2c29ba0fd23c3086f987969e2bd70d3703b888545507`；完整 ZIP 为 35,771,682 字节，SHA-256 `c9fc73a271fee3ed3171af2b69c581397bd5d9ddc56e79b7945deed76068143c`。
