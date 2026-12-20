@@ -66,6 +66,48 @@ def build_harness(work):
     shim = work / "Identity.h"
     shim.write_text("#import <Security/Security.h>\nSecIdentityRef _Nullable SecIdentityCreate("
                     "CFAllocatorRef _Nullable, SecCertificateRef _Nonnull, SecKeyRef _Nonnull) CF_RETURNS_RETAINED;\n")
+    macho_header = work / "LCMachOUtils.h"
+    macho_header.write_text("#ifndef LC_PARSE_MACHO_TEST_H\n#define LC_PARSE_MACHO_TEST_H\n"
+                            "#import <Foundation/Foundation.h>\n#import <mach-o/loader.h>\n"
+                            "#include <stdbool.h>\n#include <stdint.h>\n"
+                            "typedef void (^LCParseMachOCallback)(const char *, struct mach_header_64 *, int, void *, uint64_t);\n"
+                            "NSString *LCParseMachO(const char *path, bool readOnly, LCParseMachOCallback callback);\n#endif\n")
+    macho_impl = work / "LCMachOUtils.m"
+    macho_impl.write_text("""#import \"LCMachOUtils.h\"
+#import <errno.h>
+#import <fcntl.h>
+#import <sys/mman.h>
+#import <sys/stat.h>\n#import <string.h>
+#import <unistd.h>
+
+NSString *LCParseMachO(const char *path, bool readOnly, LCParseMachOCallback callback) {
+    int fd = open(path, readOnly ? O_RDONLY : O_RDWR);
+    if (fd < 0) return [NSString stringWithFormat:@"open failed: %s", strerror(errno)];
+    struct stat info = {0};
+    if (fstat(fd, &info) != 0 || info.st_size < sizeof(struct mach_header_64)) {
+        close(fd);
+        return @"invalid Mach-O file";
+    }
+    int protection = readOnly ? PROT_READ : PROT_READ | PROT_WRITE;
+    int flags = readOnly ? MAP_PRIVATE : MAP_SHARED;
+    void *mapped = mmap(NULL, (size_t)info.st_size, protection, flags, fd, 0);
+    if (mapped == MAP_FAILED) {
+        close(fd);
+        return [NSString stringWithFormat:@"mmap failed: %s", strerror(errno)];
+    }
+    uint32_t magic = *(uint32_t *)mapped;
+    if (magic != MH_MAGIC_64 && magic != MH_MAGIC) {
+        munmap(mapped, (size_t)info.st_size);
+        close(fd);
+        return @"test harness supports thin Mach-O files only";
+    }
+    callback(path, (struct mach_header_64 *)mapped, fd, mapped, (uint64_t)info.st_size);
+    if (!readOnly) msync(mapped, (size_t)info.st_size, MS_SYNC);
+    munmap(mapped, (size_t)info.st_size);
+    close(fd);
+    return nil;
+}
+""")
     run("xcrun", "swiftc", "-parse-as-library", "-emit-library", "-static", "-emit-module", "-module-name", "LiveContainerSwiftUI",
         "-emit-objc-header-path", work / "LiveContainerSwiftUI-Swift.h", "-import-objc-header", shim,
         SOURCE / "PKCS12Parser.swift", SOURCE / "PKCS12Crypto.swift", "-I", work, "-L", work, "-lSwiftASN1",
@@ -78,9 +120,10 @@ def build_harness(work):
     main.write_text(PROGRAM)
     binary = app / "MacOS/check"
     objects = []
-    for index, source in enumerate([SOURCE / "CodeSigner.m", main]):
+    for index, source in enumerate([SOURCE / "CodeSigner.m", main, macho_impl]):
         obj = work / f"signer-{index}.o"
-        run("xcrun", "clang", "-fobjc-arc", "-fblocks", "-I", SOURCE, "-I", work, "-c", source, "-o", obj)
+        run("xcrun", "clang", "-fobjc-arc", "-fblocks", "-include", macho_header,
+            "-I", SOURCE, "-I", work, "-c", source, "-o", obj)
         objects.append(obj)
     run("xcrun", "swiftc", *objects, "-L", work, "-lLCParser", "-lSwiftASN1",
         "-framework", "Foundation", "-framework", "Security", "-o", binary)
